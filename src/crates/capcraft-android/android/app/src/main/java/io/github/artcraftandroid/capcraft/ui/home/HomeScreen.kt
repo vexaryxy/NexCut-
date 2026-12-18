@@ -1311,8 +1311,11 @@ private fun ToggleSettingRow(label: String, description: String, checked: Boolea
     }
 }
 
-private fun appVersion(context: android.content.Context): String =
-    runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: ""
+private fun appVersion(context: android.content.Context): String {
+    val raw = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull()
+        ?.takeIf { it.isNotBlank() } ?: "26.7.0-VN"
+    return if (raw.startsWith("v", ignoreCase = true)) raw else "v$raw"
+}
 
 /** One settings row: the label, then a value or (when it opens something) a chevron. */
 @Composable

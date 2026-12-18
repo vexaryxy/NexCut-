@@ -7,10 +7,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -20,13 +24,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
 import androidx.core.content.IntentCompat
 import io.github.artcraftandroid.capcraft.engine.userMessage
-import io.github.artcraftandroid.capcraft.ui.CapCraftTheme
+import io.github.artcraftandroid.capcraft.ui.NexCutTheme
 import io.github.artcraftandroid.capcraft.ui.Palette
 import io.github.artcraftandroid.capcraft.ui.Type
 import io.github.artcraftandroid.capcraft.ui.editor.EditorScreen
 import io.github.artcraftandroid.capcraft.ui.home.HomeScreen
+import kotlinx.coroutines.delay
 
 /** Where the app is. */
 sealed interface Screen {
@@ -48,15 +55,28 @@ class MainActivity : ComponentActivity() {
         shared.value = sharedUris(intent)
         val app = application as CapCraftApplication
         setContent {
-            CapCraftTheme {
+            NexCutTheme {
                 var ready by remember { mutableStateOf<Result<Unit>?>(null) }
+                var splashDone by remember { mutableStateOf(false) }
                 LaunchedEffect(Unit) { ready = app.engine.await() }
-                when (val r = ready) {
-                    null -> Loading()
-                    else -> r.fold(
-                        onSuccess = { App(shared.value) { shared.value = emptyList() } },
-                        onFailure = { Failed(it.userMessage) },
-                    )
+                LaunchedEffect(Unit) {
+                    delay(1100)
+                    splashDone = true
+                }
+                Box(Modifier.fillMaxSize().background(Palette.Black)) {
+                    val r = ready
+                    if (r != null) {
+                        r.fold(
+                            onSuccess = { App(shared.value) { shared.value = emptyList() } },
+                            onFailure = { Failed(it.userMessage) },
+                        )
+                    }
+                    AnimatedVisibility(
+                        visible = r == null || !splashDone,
+                        exit = fadeOut(animationSpec = tween(durationMillis = 300)),
+                    ) {
+                        NexCutSplash()
+                    }
                 }
             }
         }
@@ -100,15 +120,19 @@ private fun App(shared: List<Uri>, consumeShared: () -> Unit) {
 }
 
 @Composable
-private fun Loading() {
+private fun NexCutSplash() {
     Box(Modifier.fillMaxSize().background(Palette.Black), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator(color = Palette.Accent)
+        Image(
+            painter = painterResource(R.drawable.ic_launcher_foreground),
+            contentDescription = "NexCut",
+            modifier = Modifier.size(168.dp).background(Palette.Black),
+        )
     }
 }
 
 @Composable
 private fun Failed(message: String) {
     Box(Modifier.fillMaxSize().background(Palette.Black), contentAlignment = Alignment.Center) {
-        Text("The editor could not start: $message", style = Type.Body)
+        Text("No se pudo iniciar el editor: $message", style = Type.Body)
     }
 }

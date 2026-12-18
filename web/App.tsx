@@ -13,6 +13,7 @@ const REPO_URL = 'https://github.com/vexaryxy/NexCut_Apk';
 const RELEASES_URL = `${REPO_URL}/releases`;
 const LATEST_RELEASE_URL = `${REPO_URL}/releases/latest`;
 const ACTIONS_URL = `${REPO_URL}/actions`;
+const APP_VERSION = 'v26.7.0-VN';
 const API_RELEASES_URL = 'https://api.github.com/repos/vexaryxy/NexCut_Apk/releases';
 
 const LICENSE_TEXT = `NEXCUT SOFTWARE LICENSE
@@ -282,9 +283,9 @@ export function App() {
                   Veyrion
                 </a>
                 <span aria-hidden="true" className="mx-2 text-[#52525B]">·</span>
-                <span>Android 10 o superior</span>
+                <span className="font-mono tabular-nums text-[#D4D4D8]">{APP_VERSION}</span>
                 <span aria-hidden="true" className="mx-2 text-[#52525B]">·</span>
-                <span>Instalación desde GitHub</span>
+                <span>Android 10 o superior</span>
               </p>
 
               <h1
@@ -337,7 +338,7 @@ export function App() {
                         <span>VEYRION</span>
                         <span aria-hidden="true" className="mx-1.5 text-[#52525B]">·</span>
                         <span className="font-mono tabular-nums text-[#D4D4D8]">
-                          {release ? release.tagName : 'Android APK'}
+                          {APP_VERSION}
                         </span>
                       </p>
                     </div>

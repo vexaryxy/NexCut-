@@ -8,7 +8,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-/** CapCraft's palette: a black editor with one cyan accent. */
+/** NexCut's palette: a black editor with one cyan accent. */
 object Palette {
     val Black = Color(0xFF000000)
     /** The editor's chrome: top bar, timeline and dock. */
@@ -66,7 +66,7 @@ object Type {
 }
 
 @Composable
-fun CapCraftTheme(content: @Composable () -> Unit) {
+fun NexCutTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = darkColorScheme(
             primary = Palette.Accent,
