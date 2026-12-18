@@ -1342,10 +1342,11 @@ private fun Page(title: String, onBack: () -> Unit, content: @Composable () -> U
     }
 }
 
-/** Where the app's source lives. */
-private const val SOURCE_URL = "https://github.com/vexaryxy/NexCut-"
+/** Where the APK downloads and creator profile live. */
+private const val OWNER_URL = "https://github.com/vexaryxy"
+private const val SOURCE_URL = "https://github.com/vexaryxy/NexCut_Apk"
 
-/** What NexCut is, who made the engine under it, and that it is nobody else's app. */
+/** About NexCut and its creator, Veyrion. */
 @Composable
 private fun AboutScreen(onBack: () -> Unit) {
     val context = LocalContext.current
@@ -1358,16 +1359,21 @@ private fun AboutScreen(onBack: () -> Unit) {
             Text("Versión $version", style = ink(13f, color = Home.Muted))
             Spacer(Modifier.height(28.dp))
             Text(
-                "Editor de vídeo gratuito que guarda tus proyectos en tu teléfono. Basado en el motor Concat; software libre bajo la licencia GNU Affero General Public License, versión 3 o posterior.",
+                "Editor de vídeo y foto que guarda y procesa tus proyectos directamente en tu teléfono, creado bajo la identidad de Veyrion.",
                 style = ink(13f, color = Home.Muted).copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center),
+            )
+            Spacer(Modifier.height(24.dp))
+            Text("Creador", style = ink(13f, color = Home.Muted))
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Veyrion (${OWNER_URL.removePrefix("https://")})",
+                style = ink(14f, FontWeight.SemiBold).copy(textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline),
+                modifier = Modifier.clickable {
+                    runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(OWNER_URL))) }
+                }.padding(8.dp),
             )
             Spacer(Modifier.height(16.dp))
-            Text(
-                "No afiliado ni respaldado por ByteDance o CapCut.",
-                style = ink(13f, color = Home.Muted).copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center),
-            )
-            Spacer(Modifier.height(28.dp))
-            Text("Código fuente", style = ink(13f, color = Home.Muted))
+            Text("Descargas del APK", style = ink(13f, color = Home.Muted))
             Spacer(Modifier.height(4.dp))
             Text(
                 SOURCE_URL.removePrefix("https://"),
@@ -1375,6 +1381,11 @@ private fun AboutScreen(onBack: () -> Unit) {
                 modifier = Modifier.clickable {
                     runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(SOURCE_URL))) }
                 }.padding(8.dp),
+            )
+            Spacer(Modifier.height(24.dp))
+            Text(
+                "Copyright © 2026 VEYRION. All rights reserved.",
+                style = ink(12f, color = Home.Muted).copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center),
             )
         }
     }

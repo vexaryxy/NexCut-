@@ -335,18 +335,10 @@ androidComponents {
         val licences = tasks.register<CopyFiles>("capcraftLicences$name") {
             files.from(
                 File(repoDir, "LICENSE"),
-                File(repoDir, "THIRD_PARTY_NOTICES.md"),
-                File(crateDir, "NOTICE.md"),
-                File(crateDir, "assets/icons/LICENSE-lucide.txt"),
-                File(crateDir, "assets/icons-material/LICENSE-material-symbols.txt"),
             )
             targets.set(
                 mapOf(
                     "LICENSE" to "licences/LICENSE.txt",
-                    "THIRD_PARTY_NOTICES.md" to "licences/THIRD_PARTY_NOTICES.md",
-                    "NOTICE.md" to "licences/NOTICE.md",
-                    "LICENSE-lucide.txt" to "licences/LICENSE-lucide.txt",
-                    "LICENSE-material-symbols.txt" to "licences/LICENSE-material-symbols.txt",
                 ),
             )
         }

@@ -8,11 +8,12 @@ import {
   FolderGit2,
 } from 'lucide-react';
 
-const REPO_URL = 'https://github.com/vexaryxy/NexCut-';
+const OWNER_URL = 'https://github.com/vexaryxy';
+const REPO_URL = 'https://github.com/vexaryxy/NexCut_Apk';
 const RELEASES_URL = `${REPO_URL}/releases`;
 const LATEST_RELEASE_URL = `${REPO_URL}/releases/latest`;
 const ACTIONS_URL = `${REPO_URL}/actions`;
-const API_RELEASES_URL = 'https://api.github.com/repos/vexaryxy/NexCut-/releases';
+const API_RELEASES_URL = 'https://api.github.com/repos/vexaryxy/NexCut_Apk/releases';
 
 const LICENSE_TEXT = `NEXCUT SOFTWARE LICENSE
 VEYRION — VERSION 1.0
@@ -272,7 +273,14 @@ export function App() {
           <div className="grid grid-cols-1 items-stretch gap-12 lg:grid-cols-12 lg:gap-14">
             <div className="flex flex-col justify-center lg:col-span-7">
               <p className="text-sm font-medium tracking-wide text-[#A1A1AA]">
-                <span>VEYRION</span>
+                <a
+                  href={OWNER_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-white transition-colors duration-150"
+                >
+                  Veyrion
+                </a>
                 <span aria-hidden="true" className="mx-2 text-[#52525B]">·</span>
                 <span>Android 10 o superior</span>
                 <span aria-hidden="true" className="mx-2 text-[#52525B]">·</span>
@@ -392,14 +400,14 @@ export function App() {
                   </div>
 
                   <div className="flex items-center justify-between gap-4 text-xs text-[#A1A1AA]">
-                    <span>Repositorio oficial</span>
+                    <span>Repositorio APK</span>
                     <a
                       href={REPO_URL}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 font-mono text-[#00CAE0] hover:underline whitespace-nowrap shrink-0"
                     >
-                      <span>vexaryxy/NexCut-</span>
+                      <span>vexaryxy/NexCut_Apk</span>
                       <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                     </a>
                   </div>
@@ -556,7 +564,16 @@ export function App() {
               NexCut
             </p>
             <p className="text-xs text-[#8E8E98]">
-              Copyright © 2026 VEYRION. All rights reserved.
+              Creado por{' '}
+              <a
+                href={OWNER_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[#D4D4D8] hover:text-white underline decoration-white/25 underline-offset-2 transition-colors duration-150"
+              >
+                Veyrion
+              </a>{' '}
+              · Copyright © 2026 VEYRION. All rights reserved.
             </p>
           </div>
 
