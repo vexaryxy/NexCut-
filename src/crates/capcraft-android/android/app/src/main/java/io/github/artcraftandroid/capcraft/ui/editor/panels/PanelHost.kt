@@ -182,7 +182,7 @@ fun PanelFrame(
             }
             Box(Modifier.then(if (header != null) Modifier.padding(end = 12.dp) else Modifier.weight(1f)), contentAlignment = Alignment.CenterEnd) {
                 Box(Modifier.size(44.dp).clickable(onClick = onDone), contentAlignment = Alignment.Center) {
-                    Glyph(LucideIcons.Check, Palette.DockText, size = 26.dp, description = "Done")
+                    Glyph(LucideIcons.Check, Palette.DockText, size = 26.dp, description = "Listo")
                 }
             }
         }
@@ -538,7 +538,7 @@ private fun SpeedPanel(vm: EditorViewModel, curve: Boolean) {
                 contentAlignment = Alignment.Center,
             ) { if (pitchFollows) Box(Modifier.size(7.dp).clip(CircleShape).background(Palette.OnAccent)) }
             Spacer(Modifier.width(8.dp))
-            Text("Change audio pitch", style = Type.Small.copy(color = Palette.DockText, fontSize = 13.sp), maxLines = 1)
+            Text("Cambiar tono de audio", style = Type.Small.copy(color = Palette.DockText, fontSize = 13.sp), maxLines = 1)
         }
     }
     PanelFrame(if (curve) "Curve" else "Speed", vm, height = if (sound) 200.dp else 230.dp, left = if (curve || !clip.audible || sound) null else pitch) {
@@ -900,11 +900,11 @@ private fun FadePanel(vm: EditorViewModel) {
         ValueSlider(fadeIn, 0f..max, { "%.1fs".format(it) }, {
             fadeIn = it
             vm.patch(clip.id, JSONObject().put("fadeIn", it.toDouble()), gesture = "fadein")
-        }, { vm.endGesture() }, inset, title = "Fade in")
+        }, { vm.endGesture() }, inset, title = "Entrada suave")
         ValueSlider(fadeOut, 0f..max, { "%.1fs".format(it) }, {
             fadeOut = it
             vm.patch(clip.id, JSONObject().put("fadeOut", it.toDouble()), gesture = "fadeout")
-        }, { vm.endGesture() }, inset, title = "Fade out")
+        }, { vm.endGesture() }, inset, title = "Salida suave")
     }
 }
 
@@ -1056,7 +1056,7 @@ private fun TransitionPanel(vm: EditorViewModel, clipId: String) {
     }) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.padding(start = 10.dp).size(36.dp).clickable { keptTab = true; query = "" }, contentAlignment = Alignment.Center) {
-                Glyph(LucideIcons.Bookmark, if (keptTab && query.isBlank()) Palette.Text else Palette.TextSecondary, size = 19.dp, description = "Favorites")
+                Glyph(LucideIcons.Bookmark, if (keptTab && query.isBlank()) Palette.Text else Palette.TextSecondary, size = 19.dp, description = "Favoritos")
             }
             Box(Modifier.weight(1f)) {
                 Tabs(categories, if (query.isBlank() && !keptTab) tab else -1) {
@@ -1070,7 +1070,7 @@ private fun TransitionPanel(vm: EditorViewModel, clipId: String) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             val none = if (query.isBlank() && !keptTab) 1 else 0
             if (keptTab && query.isBlank() && shown.isEmpty()) {
-                Text("Press and hold one to keep it here", style = Type.Small, modifier = Modifier.align(Alignment.Center))
+                Text("Mantén pulsado uno para guardarlo aquí", style = Type.Small, modifier = Modifier.align(Alignment.Center))
             }
             ChoiceGrid(shown.size + none, Modifier.fillMaxSize()) { i ->
                 if (i < none) {
@@ -1107,14 +1107,14 @@ private fun TransitionPanel(vm: EditorViewModel, clipId: String) {
                         .background(Color(0xF2333333))
                         .clickable {
                             applyTo(chosen, duration, true)
-                            vm.message = "Applied to all"
+                            vm.message = "Aplicado a todo"
                         }
                         .padding(horizontal = 14.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Glyph(LucideIcons.Layers, Palette.Text, size = 16.dp)
                     Spacer(Modifier.width(6.dp))
-                    Text("Apply to all", style = Type.Body.copy(color = Palette.Text))
+                    Text("Aplicar a todo", style = Type.Body.copy(color = Palette.Text))
                 }
             }
         }

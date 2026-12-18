@@ -67,7 +67,7 @@ fun AutoReframePanel(vm: EditorViewModel) {
                     job = null
                     result?.let { vm.applyView(it) }
                     vm.panel = null
-                    vm.message = "Reframed"
+                    vm.message = "Reencuadrado"
                 }
             }
 

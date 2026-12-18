@@ -66,7 +66,7 @@ private val LOOKS = listOf(
 fun BodyEffectsPanel(vm: EditorViewModel) {
     val clip = vm.selectedClip?.takeIf { it.kind == "video" || it.kind == "image" } ?: vm.mainClipAtPlayhead()
     if (clip == null) {
-        vm.message = "Add a video first"
+        vm.message = "Añade un vídeo primero"
         vm.panel = null
         return
     }

@@ -303,7 +303,7 @@ internal fun ColumnScope.QualityContent(vm: EditorViewModel) {
             }
             working = false
             if (base == null) {
-                vm.message = "Could not read the picture"
+                vm.message = "No se pudo leer la imagen"
                 return@launch
             }
             // whichever one-tap tool was on gives way
@@ -329,7 +329,7 @@ internal fun ColumnScope.QualityContent(vm: EditorViewModel) {
 
     fun tap(key: String) {
         if (!visual) {
-            vm.message = "Choose a video or photo first"
+            vm.message = "Elige un vídeo o foto primero"
             return
         }
         when (key) {
@@ -346,10 +346,10 @@ internal fun ColumnScope.QualityContent(vm: EditorViewModel) {
                 val s = vm.session
                 when {
                     c == null || s == null -> {}
-                    c.kind != "video" -> vm.message = "Optical flow is for videos"
+                    c.kind != "video" -> vm.message = "El flujo óptico es solo para vídeos"
                     smoothing != null -> {}
                     smoothed && which != "flow" -> {}
-                    !smoothed && c.speed > 0.95 -> vm.message = "Slow the clip down first"
+                    !smoothed && c.speed > 0.95 -> vm.message = "Ralentiza el clip primero"
                     else -> {
                         val on = !smoothed
                         if (on) smoothing = 0f
@@ -362,13 +362,13 @@ internal fun ColumnScope.QualityContent(vm: EditorViewModel) {
                 }
                 which = "flow"
             }
-            "stabilize" -> if (clip?.kind == "video") vm.panel = Panel.Stabilize else vm.message = "Stabilize is for videos"
+            "stabilize" -> if (clip?.kind == "video") vm.panel = Panel.Stabilize else vm.message = "Estabilizar es solo para vídeos"
             "flicker" -> {
                 val c = clip
                 val s = vm.session
                 when {
                     c == null || s == null -> {}
-                    c.kind != "video" -> vm.message = "Remove flickers is for videos"
+                    c.kind != "video" -> vm.message = "Quitar parpadeo es solo para vídeos"
                     evening != null -> {}
                     // a second tap on the chosen tool puts the original back
                     deflickered && which != "flicker" -> {}
@@ -467,7 +467,7 @@ internal fun ColumnScope.QualityContent(vm: EditorViewModel) {
                 modifier = Modifier.clickable { runCatching { io.github.artcraftandroid.capcraft.core.cancelDeflicker() } }.padding(8.dp),
             )
         }
-        working -> Text("Reading the picture…", style = Type.Small.copy(color = Palette.TextSecondary), modifier = Modifier.padding(horizontal = 20.dp))
+        working -> Text("Analizando imagen…", style = Type.Small.copy(color = Palette.TextSecondary), modifier = Modifier.padding(horizontal = 20.dp))
         strength != null -> ValueSlider(
             value = held ?: strength.toFloat(),
             range = 0f..100f,
@@ -498,7 +498,7 @@ internal fun ColumnScope.QualityContent(vm: EditorViewModel) {
         ) {
             Glyph(LucideIcons.RotateCcw, Palette.DockText, size = 18.dp)
             Spacer(Modifier.width(6.dp))
-            Text("Reset", style = Type.Body.copy(color = Palette.DockText))
+            Text("Restablecer", style = Type.Body.copy(color = Palette.DockText))
         }
     }
 }

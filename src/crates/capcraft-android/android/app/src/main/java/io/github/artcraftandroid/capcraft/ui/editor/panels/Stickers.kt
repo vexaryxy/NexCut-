@@ -248,12 +248,12 @@ fun StickersPanel(vm: EditorViewModel) {
                     photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 },
                 contentAlignment = Alignment.Center,
-            ) { Glyph(LucideIcons.ImagePlus, Palette.DockText, size = 22.dp, description = "A photo of your own") }
+            ) { Glyph(LucideIcons.ImagePlus, Palette.DockText, size = 22.dp, description = "Una foto tuya") }
             Box(
                 Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(if (query.isBlank() && shelf == -1) Color(0xFF3A3A3A) else Color.Transparent)
                     .clickable { shelf = -1; query = "" },
                 contentAlignment = Alignment.Center,
-            ) { Glyph(LucideIcons.Bookmark, Palette.DockText, size = 21.dp, description = "Favorites") }
+            ) { Glyph(LucideIcons.Bookmark, Palette.DockText, size = 21.dp, description = "Favoritos") }
             SHELVES.forEachIndexed { i, s ->
                 val on = query.isBlank() && i == shelf
                 Box(

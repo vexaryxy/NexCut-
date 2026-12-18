@@ -103,7 +103,7 @@ fun AudioEffectsPanel(vm: EditorViewModel) {
     }) {
         Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             if (searching) {
-                Box(Modifier.weight(1f)) { SearchField(query, { query = it }, "Search audio effects", autoFocus = true) }
+                Box(Modifier.weight(1f)) { SearchField(query, { query = it }, "Buscar efectos de audio", autoFocus = true) }
                 Text(
                     "Cancel",
                     style = Type.Body.copy(color = Palette.DockText),
@@ -111,10 +111,10 @@ fun AudioEffectsPanel(vm: EditorViewModel) {
                 )
             } else {
                 Box(Modifier.size(32.dp).clickable { searching = true }, contentAlignment = Alignment.Center) {
-                    Glyph(LucideIcons.Search, Palette.DockText, size = 18.dp, description = "Search audio effects")
+                    Glyph(LucideIcons.Search, Palette.DockText, size = 18.dp, description = "Buscar efectos de audio")
                 }
                 Box(Modifier.padding(horizontal = 10.dp).size(1.dp, 18.dp).background(Color(0xFF444444)))
-                Text("All", style = Type.BodyStrong.copy(color = Palette.Text, fontSize = 15.sp))
+                Text("Todo", style = Type.BodyStrong.copy(color = Palette.Text, fontSize = 15.sp))
             }
         }
         LazyVerticalGrid(

@@ -403,7 +403,7 @@ internal fun addSoundFx(vm: EditorViewModel, name: String, scope: kotlinx.corout
                 File(dir, "${fx.name}.wav").also { if (!it.exists()) writeWav(it, render(fx)) }
             }.getOrNull()
         }
-        if (file == null) vm.message = "Could not make that sound" else placeFx(vm, file, fx.name)
+        if (file == null) vm.message = "No se pudo crear ese sonido" else placeFx(vm, file, fx.name)
     }
 }
 
@@ -485,7 +485,7 @@ fun SoundFxPanel(vm: EditorViewModel) {
                     File(dir, "${fx.name}.wav").also { if (!it.exists()) writeWav(it, render(fx)) }
                 }.getOrNull()
             }
-            if (file == null) vm.message = "Could not make that sound" else placeFx(vm, file, fx.name)
+            if (file == null) vm.message = "No se pudo crear ese sonido" else placeFx(vm, file, fx.name)
         }
     }
 

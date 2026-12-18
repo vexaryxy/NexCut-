@@ -18,9 +18,17 @@ object Media {
         val name = safeName(displayName(resolver, uri))
         val out = uniqueFile(dir, name)
         resolver.openInputStream(uri)?.use { input -> FileOutputStream(out).use { input.copyTo(it, 1 shl 16) } }
-            ?: throw IllegalStateException("Could not read the file.")
+            ?: throw IllegalStateException("No se pudo leer el archivo.")
         // kept so the picker can mark what is in this project already
         runCatching { File(projectPath, IMPORTED).appendText(uri.toString() + "\n") }
+        return out
+    }
+
+    /** Copies a bundled app asset into the project's media folder and returns the copy. */
+    fun importAsset(context: Context, projectPath: String, assetName: String, targetName: String = assetName): File {
+        val dir = File(mediaFolder(projectPath))
+        val out = uniqueFile(dir, safeName(targetName))
+        context.assets.open(assetName).use { input -> FileOutputStream(out).use { input.copyTo(it, 1 shl 16) } }
         return out
     }
 

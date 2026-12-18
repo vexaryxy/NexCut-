@@ -181,7 +181,7 @@ fun CustomCutoutPanel(vm: EditorViewModel) {
             label = { "${it.roundToInt()}" },
             onChange = { CutoutBrush.size = it / 100f },
             onDone = {},
-            title = "Size",
+            title = "Tamaño",
         )
     }
 }

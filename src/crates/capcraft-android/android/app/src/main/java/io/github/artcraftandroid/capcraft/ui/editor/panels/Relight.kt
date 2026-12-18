@@ -135,7 +135,7 @@ fun RelightPanel(vm: EditorViewModel) {
     PanelFrame("Relight", vm, height = 220.dp, titleOnTop = true, header = {
         Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).clickable { set(null, null, null) }, contentAlignment = Alignment.Center) {
-                Glyph(LucideIcons.Ban, if (current == null) Palette.Text else Palette.TextSecondary, size = 20.dp, description = "None")
+                Glyph(LucideIcons.Ban, if (current == null) Palette.Text else Palette.TextSecondary, size = 20.dp, description = "Ninguno")
             }
             Row(Modifier.horizontalScroll(rememberScrollState())) {
                 LIGHTS.forEachIndexed { i, (name, _) ->

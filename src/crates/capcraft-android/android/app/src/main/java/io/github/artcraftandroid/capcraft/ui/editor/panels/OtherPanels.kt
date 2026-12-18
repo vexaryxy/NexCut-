@@ -234,7 +234,7 @@ private fun AnimHeader(
 ) {
     if (query != null) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 10.dp)) {
-            Box(Modifier.weight(1f)) { SearchField(query, { onQuery(it) }, "Search animations", autoFocus = true) }
+            Box(Modifier.weight(1f)) { SearchField(query, { onQuery(it) }, "Buscar animaciones", autoFocus = true) }
             Text(
                 "Cancel",
                 style = Type.Body.copy(color = Palette.DockText, fontSize = 14.sp),
@@ -247,12 +247,12 @@ private fun AnimHeader(
         Box(
             Modifier.size(32.dp).clip(CircleShape).background(Color(0xFF3A3A3A)).clickable { onQuery("") },
             contentAlignment = Alignment.Center,
-        ) { Glyph(LucideIcons.Search, Palette.DockText, size = 16.dp, description = "Search animations") }
+        ) { Glyph(LucideIcons.Search, Palette.DockText, size = 16.dp, description = "Buscar animaciones") }
         Box(Modifier.padding(horizontal = 8.dp).size(1.dp, 16.dp).background(Color(0xFF444444)))
         Box(Modifier.size(32.dp).clickable(onClick = onKept), contentAlignment = Alignment.Center) {
-            Glyph(LucideIcons.Bookmark, if (kept) Palette.Text else Palette.TextSecondary, size = 18.dp, description = "Favorites")
+            Glyph(LucideIcons.Bookmark, if (kept) Palette.Text else Palette.TextSecondary, size = 18.dp, description = "Favoritos")
         }
-        Tabs(listOf("In", "Out", third), if (kept) -1 else tab) { onTab(it) }
+        Tabs(listOf("Entrada", "Salida", third), if (kept) -1 else tab) { onTab(it) }
     }
 }
 
@@ -416,7 +416,7 @@ fun AnimationChoices(vm: EditorViewModel, clipId: String, fixedTab: Int? = null,
         }
         val none = if (query.isBlank() && !kept) 1 else 0
         if (kept && list.isEmpty()) {
-            Text("Press and hold one to keep it here", style = Type.Small, modifier = Modifier.padding(24.dp))
+            Text("Mantén pulsado uno para guardarlo aquí", style = Type.Small, modifier = Modifier.padding(24.dp))
         }
         ChoiceGrid(list.size + none, Modifier.weight(1f)) { i ->
             if (i < none) {
@@ -572,7 +572,7 @@ fun BackgroundPanel(vm: EditorViewModel, tab: Int) {
     fun applyToAll() {
         val chosen = current
         vm.edit { setBackground(chosen?.toString() ?: "") }
-        vm.message = "Applied to all"
+        vm.message = "Aplicado a todo"
     }
     val kind = current?.optString("kind")
     // the clip's own frame for the blur tiles, softened more at each level
@@ -592,7 +592,7 @@ fun BackgroundPanel(vm: EditorViewModel, tab: Int) {
         Row(Modifier.clickable(onClick = ::applyToAll).padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Glyph(LucideIcons.Layers, Palette.DockText, size = 18.dp)
             Spacer(Modifier.width(6.dp))
-            Text("Apply to all", style = Type.Body.copy(color = Palette.DockText))
+            Text("Aplicar a todo", style = Type.Body.copy(color = Palette.DockText))
         }
     }) {
         Row(
@@ -605,7 +605,7 @@ fun BackgroundPanel(vm: EditorViewModel, tab: Int) {
                     Box(
                         Modifier.size(38.dp).clip(CircleShape).background(Color(0xFF3A3A3A)).clickable {
                             vm.pickColor = { rgb -> set(JSONObject().put("kind", "color").put("color", "#%06x".format(rgb and 0xFFFFFF))) }
-                            vm.message = "Tap the preview to pick a colour"
+                            vm.message = "Toca la vista previa para elegir un color"
                         },
                         contentAlignment = Alignment.Center,
                     ) { Glyph(LucideIcons.Pipette, Palette.DockText, size = 18.dp) }
@@ -715,7 +715,7 @@ fun VoiceoverPanel(vm: EditorViewModel) {
             setAudioEncodingBitRate(128_000)
             setOutputFile(out.absolutePath)
         }
-        runCatching { r.prepare(); r.start() }.onFailure { r.release(); vm.message = "The microphone is not available."; return }
+        runCatching { r.prepare(); r.start() }.onFailure { r.release(); vm.message = "El micrófono no está disponible."; return }
         recorder = r
         file = out
         startedAt = vm.playhead
@@ -752,7 +752,7 @@ fun VoiceoverPanel(vm: EditorViewModel) {
                     if (recorder != null) {
                         Box(Modifier.size(20.dp).clip(RoundedCornerShape(4.dp)).background(Color.White))
                     } else {
-                        Glyph(LucideIcons.Mic, Color.White, size = 28.dp, description = "Record")
+                        Glyph(LucideIcons.Mic, Color.White, size = 28.dp, description = "Grabar")
                     }
                 }
             }
@@ -769,7 +769,7 @@ fun VoiceoverPanel(vm: EditorViewModel) {
         var script by remember { mutableStateOf(vm.prompter) }
         io.github.artcraftandroid.capcraft.ui.common.ConfirmDialog(
             text = "Teleprompter",
-            confirm = "Done",
+            confirm = "Listo",
             onDismiss = { writing = false },
             content = {
                 androidx.compose.foundation.text.BasicTextField(

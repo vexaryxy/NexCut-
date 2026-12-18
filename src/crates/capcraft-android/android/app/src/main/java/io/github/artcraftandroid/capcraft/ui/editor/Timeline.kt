@@ -643,7 +643,7 @@ fun Timeline(vm: EditorViewModel, modifier: Modifier) {
                         }
                     }
                 }
-                listOfNotNull(layout.addAudioRow?.let { it to "Add audio" }, layout.addTextRow?.let { it to "Add text" }).forEach { (r, text) ->
+                listOfNotNull(layout.addAudioRow?.let { it to "Añadir audio" }, layout.addTextRow?.let { it to "Añadir texto" }).forEach { (r, text) ->
                     drawRect(Palette.HintRow, r.topLeft, r.size)
                     val s = 14 * dp
                     translate(r.left + 7 * dp, r.top + (r.height - s) / 2) {
@@ -654,7 +654,7 @@ fun Timeline(vm: EditorViewModel, modifier: Modifier) {
                     val tile = layout.hintTile(r)
                     if (tile.right > 0) {
                         drawRoundRect(Palette.HintRow, tile.topLeft, tile.size, CornerRadius(3 * dp))
-                        val icon = if (text == "Add audio") hintNote else hintText
+                        val icon = if (text == "Añadir audio") hintNote else hintText
                         val t = 16 * dp
                         translate(tile.left + (tile.width - t) / 2, tile.top + (tile.height - t) / 2) {
                             with(icon) { draw(Size(t, t), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Palette.HintIcon)) }
@@ -838,7 +838,7 @@ private fun DrawScope.drawLeadingTiles(
             with(icon) { draw(Size(s, s), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Palette.DockText)) }
         }
         val label = measurer.measure(
-            if (muted) "Unmute\nclip" else "Mute\nclip",
+            if (muted) "Activar\nclip" else "Silenciar\nclip",
             TextStyle(color = Palette.DockText, fontSize = 11.sp, lineHeight = 13.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center),
             constraints = androidx.compose.ui.unit.Constraints(maxWidth = mute.width.roundToInt().coerceAtLeast(1)),
         )
@@ -858,7 +858,7 @@ private fun DrawScope.drawLeadingTiles(
             with(pencil) { draw(Size(p, p), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White)) }
         }
         val label = measurer.measure(
-            "Cover",
+            "Portada",
             TextStyle(color = Color.White, fontSize = 11.sp, shadow = androidx.compose.ui.graphics.Shadow(Color(0x99000000), blurRadius = 4f)),
         )
         drawText(label, topLeft = Offset(cover.left + (cover.width - label.size.width) / 2, cover.top + 29 * dp))

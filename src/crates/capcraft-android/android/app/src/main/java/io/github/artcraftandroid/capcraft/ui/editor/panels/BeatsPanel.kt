@@ -81,8 +81,8 @@ fun BeatsPanel(vm: EditorViewModel) {
             }
             finding = false
             when {
-                found == null -> vm.message = "Could not read the sound"
-                found.isEmpty() -> vm.message = "No beats found"
+                found == null -> vm.message = "No se pudo leer el audio"
+                found.isEmpty() -> vm.message = "No se detectaron ritmos"
                 else -> vm.setBeats(clip.mediaId, found.map { it / 1e6 })
             }
         }
@@ -133,9 +133,9 @@ fun BeatsPanel(vm: EditorViewModel) {
                 }
                 Row(Modifier.fillMaxWidth()) {
                     val tone = if (auto) Palette.Text else Palette.TextSecondary
-                    Text("Light", style = Type.Small.copy(color = tone, fontSize = 13.sp))
+                    Text("Luz", style = Type.Small.copy(color = tone, fontSize = 13.sp))
                     Spacer(Modifier.weight(1f))
-                    Text("Intense", style = Type.Small.copy(color = tone, fontSize = 13.sp))
+                    Text("Intenso", style = Type.Small.copy(color = tone, fontSize = 13.sp))
                 }
             }
         }

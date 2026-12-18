@@ -96,7 +96,7 @@ fun ArrangeLayersPanel(vm: EditorViewModel) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (layers.isEmpty()) {
-                            Text("Nothing on screen here to arrange", style = Type.Small)
+                            Text("No hay elementos en pantalla para ordenar", style = Type.Small)
                         }
                         val slot = with(LocalDensity.current) { (LAYER_TILE + 10.dp).toPx() }
                         layers.forEachIndexed { i, c ->

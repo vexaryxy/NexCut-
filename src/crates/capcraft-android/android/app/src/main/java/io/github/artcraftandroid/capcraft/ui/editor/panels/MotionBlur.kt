@@ -122,7 +122,7 @@ fun MotionBlurPanel(vm: EditorViewModel) {
                 val tint = if (changed) Palette.DockText else Palette.Disabled
                 Glyph(LucideIcons.RotateCcw, tint, size = 16.dp)
                 Spacer(Modifier.width(6.dp))
-                Text("Reset", style = Type.Small.copy(color = tint))
+                Text("Restablecer", style = Type.Small.copy(color = tint))
             }
         },
         onDone = { if (blur > 0f && blend > 0f) run(blur, blend) else if (saved != null) run(0f, 0f) else vm.panel = null },

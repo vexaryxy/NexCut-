@@ -22,8 +22,8 @@ object Threads {
 /** A message for the user from anything the engine (or the system) threw. */
 val Throwable.userMessage: String
     get() = when (this) {
-        is MobileException -> message?.takeIf { it.isNotBlank() } ?: "Something went wrong."
-        else -> message?.takeIf { it.isNotBlank() && !it.contains("Exception") } ?: "Something went wrong."
+        is MobileException -> message?.takeIf { it.isNotBlank() } ?: "Ocurrió un error."
+        else -> message?.takeIf { it.isNotBlank() && !it.contains("Exception") } ?: "Ocurrió un error."
     }
 
 /** A picture's pixels as a new bitmap. */

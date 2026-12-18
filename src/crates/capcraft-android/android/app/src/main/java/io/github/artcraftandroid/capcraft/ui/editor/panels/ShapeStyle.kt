@@ -90,7 +90,7 @@ fun ShapeStylePanel(vm: EditorViewModel) {
                         thickness = null
                         vm.endGesture()
                     },
-                    title = "Thickness",
+                    title = "Grosor",
                 )
             }
         }

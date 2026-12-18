@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">NexCut</string>
-    <string name="share_label">Edit in NexCut</string>
+    <string name="share_label">Editar en NexCut</string>
 </resources>
