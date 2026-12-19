@@ -22,7 +22,7 @@ const SUPPORT_URL = OFFICIAL_LINK_BY_ID.support?.path ?? '/support';
 const REPO_URL = OFFICIAL_LINK_BY_ID.download?.target ?? 'https://github.com/vexaryxy/NexCut-apk';
 const RELEASES_URL = `${REPO_URL}/releases`;
 const ACTIONS_URL = `${REPO_URL}/actions`;
-const APP_VERSION = 'v26.7.0-VN';
+const APP_VERSION = 'v28.9.0-VN';
 const API_RELEASES_URL = 'https://api.github.com/repos/vexaryxy/NexCut_Apk/releases';
 
 const LICENSE_TEXT = `NEXCUT SOFTWARE LICENSE

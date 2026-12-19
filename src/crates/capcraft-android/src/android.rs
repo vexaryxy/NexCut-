@@ -21,7 +21,7 @@ use jni_sys::{JNI_VERSION_1_6, JNIEnv, JavaVM, jclass, jint, jobject};
 static VM: AtomicPtr<JavaVM> = AtomicPtr::new(std::ptr::null_mut());
 
 /// Called by the system when `System.loadLibrary` loads this library: the
-/// Java VM, kept for [`Java_io_github_artcraftandroid_capcraft_NativeContext_init`].
+/// Java VM, kept for [`Java_com_veyrion_nexcut_NativeContext_init`].
 ///
 /// # Safety
 ///
@@ -41,7 +41,7 @@ pub unsafe extern "system" fn JNI_OnLoad(vm: *mut JavaVM, _reserved: *mut c_void
 ///
 /// Called by the Java VM with a valid environment and a live context object.
 #[unsafe(no_mangle)]
-pub unsafe extern "system" fn Java_io_github_artcraftandroid_capcraft_NativeContext_init(
+pub unsafe extern "system" fn Java_com_veyrion_nexcut_NativeContext_init(
     env: *mut JNIEnv,
     _class: jclass,
     context: jobject,

@@ -1,5 +1,5 @@
 # UniFFI bindings of the `capcraft_android` library.
 
 [bindings.kotlin]
-package_name = "io.github.artcraftandroid.capcraft.core"
+package_name = "com.veyrion.nexcut.core"
 cdylib_name = "capcraft_android"
