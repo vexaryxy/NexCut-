@@ -1,8 +1,17 @@
 package io.github.artcraftandroid.capcraft.ui.editor
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -18,6 +27,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,7 +48,9 @@ import io.github.artcraftandroid.capcraft.core.suggestedBitrateKbps
 import io.github.artcraftandroid.capcraft.ui.Glyph
 import io.github.artcraftandroid.capcraft.ui.MaterialIcons
 import io.github.artcraftandroid.capcraft.ui.Palette
+import io.github.artcraftandroid.capcraft.ui.Radii
 import io.github.artcraftandroid.capcraft.ui.Type
+import io.github.artcraftandroid.capcraft.ui.common.pressScale
 import io.github.artcraftandroid.capcraft.ui.editor.panels.Tabs
 import kotlin.math.abs
 import kotlin.math.exp
@@ -73,97 +85,119 @@ fun exportKbps(vm: EditorViewModel, width: Int, height: Int): Int =
 @Composable
 fun ExportSheet(vm: EditorViewModel, onExport: () -> Unit) {
     val t = vm.timeline ?: return
+    val shown = remember { MutableTransitionState(false).apply { targetState = true } }
     BackHandler { vm.exportSheet = false }
     Box(
-        Modifier.fillMaxSize().background(Color(0xAA000000))
+        Modifier.fillMaxSize().background(Color(0xA6000000))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { vm.exportSheet = false },
+        contentAlignment = Alignment.TopCenter,
     ) {
-        Column(
-            Modifier.fillMaxWidth().background(Palette.Timeline)
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-                .statusBarsPadding()
-                .padding(bottom = 16.dp),
+        AnimatedVisibility(
+            visibleState = shown,
+            enter = slideInVertically(tween(240, easing = FastOutSlowInEasing)) { -it } + fadeIn(tween(180)),
+            exit = slideOutVertically(tween(180)) { -it } + fadeOut(tween(140)),
         ) {
-            Row(Modifier.fillMaxWidth().height(50.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) {
-                    Tabs(if (vm.photoTab) listOf("Vídeo", "GIF", "Foto") else listOf("Vídeo", "GIF"), if (vm.exportPhoto) 2 else if (vm.exportGif) 1 else 0) {
-                        vm.exportGif = it == 1
-                        vm.exportPhoto = it == 2
-                    }
-                }
+            val sheetShape = RoundedCornerShape(bottomStart = Radii.Sheet, bottomEnd = Radii.Sheet)
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 600.dp)
+                    .clip(sheetShape)
+                    .background(Palette.SurfaceElevated)
+                    .border(0.75.dp, Palette.HairlineSubtle, sheetShape)
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                    .statusBarsPadding()
+                    .padding(bottom = 18.dp),
+            ) {
                 Row(
-                    Modifier.height(32.dp).clip(RoundedCornerShape(6.dp)).background(Palette.Chip)
-                        .clickable { vm.exportSheet = false }.padding(start = 12.dp, end = 8.dp),
+                    Modifier.fillMaxWidth().height(54.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    val label = when {
-                        vm.exportGif -> "GIF"
-                        else -> resolutionLabel(exportResolutionOf(vm))
+                    Box(Modifier.weight(1f)) {
+                        Tabs(if (vm.photoTab) listOf("Vídeo", "GIF", "Foto") else listOf("Vídeo", "GIF"), if (vm.exportPhoto) 2 else if (vm.exportGif) 1 else 0) {
+                            vm.exportGif = it == 1
+                            vm.exportPhoto = it == 2
+                        }
                     }
-                    Text(label, style = Type.BodyStrong.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold))
-                    Glyph(MaterialIcons.ArrowDropUp, Palette.Text, size = 20.dp)
+                    val chipSource = remember { MutableInteractionSource() }
+                    val chipShape = RoundedCornerShape(Radii.Chip)
+                    Row(
+                        Modifier
+                            .height(34.dp)
+                            .pressScale(chipSource, 0.95f)
+                            .clip(chipShape)
+                            .background(Palette.Card)
+                            .border(0.75.dp, Palette.HairlineSubtle, chipShape)
+                            .clickable(interactionSource = chipSource, indication = null) { vm.exportSheet = false }
+                            .padding(start = 12.dp, end = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val label = when {
+                            vm.exportGif -> "GIF"
+                            else -> resolutionLabel(exportResolutionOf(vm))
+                        }
+                        Text(label, style = Type.BodyStrong.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold))
+                        Glyph(MaterialIcons.ArrowDropUp, Palette.TextSecondary, size = 20.dp)
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    val exportSource = remember { MutableInteractionSource() }
+                    Box(
+                        Modifier
+                            .height(34.dp)
+                            .pressScale(exportSource, 0.95f)
+                            .clip(RoundedCornerShape(Radii.Chip))
+                            .background(Palette.Accent)
+                            .clickable(interactionSource = exportSource, indication = null) { vm.exportSheet = false; onExport() }
+                            .padding(horizontal = 14.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("Exportar", style = Type.BodyStrong.copy(color = Palette.OnAccent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold))
+                    }
+                    Spacer(Modifier.width(16.dp))
                 }
-                Spacer(Modifier.width(9.dp))
-                Box(
-                    Modifier.height(32.dp).width(65.dp).clip(RoundedCornerShape(6.dp)).background(Palette.Accent)
-                        .clickable { vm.exportSheet = false; onExport() },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text("Exportar", style = Type.BodyStrong.copy(color = Palette.OnAccent, fontSize = 15.sp, fontWeight = FontWeight.Medium))
+                if (vm.exportGif) {
+                    val size = GIF_SIZES.indexOf(vm.gifSize).coerceAtLeast(0)
+                    SettingSlider("Resolución", "Archivos pequeños cargan más rápido", GIF_SIZES.map { "${it}p" }, size.toFloat()) {
+                        vm.gifSize = GIF_SIZES[it.roundToInt().coerceIn(0, GIF_SIZES.size - 1)]
+                    }
+                    val rate = GIF_RATES.indexOf(vm.gifFps).coerceAtLeast(0)
+                    SettingSlider("Fotogramas por segundo", "Más imágenes, movimiento más fluido", GIF_RATES.map { "$it" }, rate.toFloat()) {
+                        vm.gifFps = GIF_RATES[it.roundToInt().coerceIn(0, GIF_RATES.size - 1)]
+                    }
+                    Divider()
+                    ExportSummaryPill("Imagen en bucle sin sonido", Modifier.align(Alignment.CenterHorizontally))
+                    return@Column
                 }
-                Spacer(Modifier.width(16.dp))
-            }
-            if (vm.exportGif) {
-                val size = GIF_SIZES.indexOf(vm.gifSize).coerceAtLeast(0)
-                SettingSlider("Resolución", "Archivos pequeños cargan más rápido", GIF_SIZES.map { "${it}p" }, size.toFloat()) {
-                    vm.gifSize = GIF_SIZES[it.roundToInt().coerceIn(0, GIF_SIZES.size - 1)]
+                val res = exportResolutionOf(vm)
+                val r = RESOLUTIONS.indexOf(res).coerceAtLeast(0)
+                SettingSlider("Resolución", RESOLUTION_HINTS[r], RESOLUTION_LABELS, r.toFloat()) {
+                    vm.exportResolution = RESOLUTIONS[it.roundToInt().coerceIn(0, RESOLUTIONS.size - 1)]
                 }
-                val rate = GIF_RATES.indexOf(vm.gifFps).coerceAtLeast(0)
-                SettingSlider("Fotogramas por segundo", "Más imágenes, movimiento más fluido", GIF_RATES.map { "$it" }, rate.toFloat()) {
-                    vm.gifFps = GIF_RATES[it.roundToInt().coerceIn(0, GIF_RATES.size - 1)]
+                if (vm.exportPhoto) {
+                    Divider()
+                    ExportSummaryPill("El fotograma actual se guardará como foto", Modifier.align(Alignment.CenterHorizontally))
+                    return@Column
+                }
+                val f = FRAME_RATES.indexOf(vm.exportFps).coerceAtLeast(2)
+                SettingSlider("Tasa de fotogramas", if (vm.exportFps >= 50) "Movimiento muy fluido" else "Movimiento fluido estándar", FRAME_RATES.map { "$it" }, f.toFloat()) {
+                    vm.exportFps = FRAME_RATES[it.roundToInt().coerceIn(0, FRAME_RATES.size - 1)]
+                }
+                val dims = exportSize(t.width, t.height, res.toUInt())
+                val suggested = (suggestedBitrateKbps(dims[0], dims[1], vm.exportFps.toUInt()).toInt() / 1000.0).roundToInt().coerceAtLeast(1)
+                val mbps = vm.exportMbps ?: suggested
+                SettingSlider("Tasa de bits (Mbps)", "Sugerido para este vídeo: $suggested", MBPS.map { "$it" }, mbpsToPosition(mbps), continuous = true) {
+                    val chosen = positionToMbps(it)
+                    // the suggestion is sticky, so it can be found again
+                    vm.exportMbps = if (abs(chosen - suggested) <= max(1, suggested / 10)) null else chosen
                 }
                 Divider()
-                Text(
-                    "Imagen en bucle sin sonido",
-                    style = Type.Small.copy(fontSize = 13.sp),
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                val kbps = exportKbps(vm, dims[0].toInt(), dims[1].toInt())
+                val mb = (kbps + 128) / 8.0 / 1000.0 * (t.durationUs / 1e6)
+                ExportSummaryPill(
+                    "Tamaño estimado: %s MB".format(if (mb < 10) "%.1f".format(mb) else "${mb.roundToInt()}"),
+                    Modifier.align(Alignment.CenterHorizontally),
                 )
-                return@Column
             }
-            val res = exportResolutionOf(vm)
-            val r = RESOLUTIONS.indexOf(res).coerceAtLeast(0)
-            SettingSlider("Resolución", RESOLUTION_HINTS[r], RESOLUTION_LABELS, r.toFloat()) {
-                vm.exportResolution = RESOLUTIONS[it.roundToInt().coerceIn(0, RESOLUTIONS.size - 1)]
-            }
-            if (vm.exportPhoto) {
-                Divider()
-                Text(
-                    "El fotograma actual se guardará como foto",
-                    style = Type.Small.copy(fontSize = 13.sp),
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
-                )
-                return@Column
-            }
-            val f = FRAME_RATES.indexOf(vm.exportFps).coerceAtLeast(2)
-            SettingSlider("Tasa de fotogramas", if (vm.exportFps >= 50) "Movimiento muy fluido" else "Movimiento fluido estándar", FRAME_RATES.map { "$it" }, f.toFloat()) {
-                vm.exportFps = FRAME_RATES[it.roundToInt().coerceIn(0, FRAME_RATES.size - 1)]
-            }
-            val dims = exportSize(t.width, t.height, res.toUInt())
-            val suggested = (suggestedBitrateKbps(dims[0], dims[1], vm.exportFps.toUInt()).toInt() / 1000.0).roundToInt().coerceAtLeast(1)
-            val mbps = vm.exportMbps ?: suggested
-            SettingSlider("Tasa de bits (Mbps)", "Sugerido para este vídeo: $suggested", MBPS.map { "$it" }, mbpsToPosition(mbps), continuous = true) {
-                val chosen = positionToMbps(it)
-                // the suggestion is sticky, so it can be found again
-                vm.exportMbps = if (abs(chosen - suggested) <= max(1, suggested / 10)) null else chosen
-            }
-            Divider()
-            val kbps = exportKbps(vm, dims[0].toInt(), dims[1].toInt())
-            val mb = (kbps + 128) / 8.0 / 1000.0 * (t.durationUs / 1e6)
-            Text(
-                "Tamaño estimado: %s MB".format(if (mb < 10) "%.1f".format(mb) else "${mb.roundToInt()}"),
-                style = Type.Small.copy(fontSize = 13.sp),
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-            )
         }
     }
 }
@@ -178,7 +212,21 @@ private val RESOLUTION_HINTS = listOf(
 
 @Composable
 private fun Divider() {
-    Box(Modifier.padding(horizontal = 16.dp, vertical = 14.dp).fillMaxWidth().height(1.dp).background(Color(0xFF2E2E2E)))
+    Box(Modifier.padding(horizontal = 16.dp, vertical = 14.dp).fillMaxWidth().height(0.75.dp).background(Palette.HairlineSubtle))
+}
+
+@Composable
+private fun ExportSummaryPill(text: String, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(Radii.Pill)
+    Box(
+        modifier
+            .clip(shape)
+            .background(Palette.Card)
+            .border(0.75.dp, Palette.HairlineSubtle, shape)
+            .padding(horizontal = 14.dp, vertical = 6.dp),
+    ) {
+        Text(text, style = Type.Small.copy(color = Palette.TextSecondary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium))
+    }
 }
 
 /** Where [mbps] sits on the bitrate slider: between its stops, on a log scale. */
@@ -223,13 +271,15 @@ private fun SettingSlider(title: String, hint: String, labels: List<String>, pos
             ) {
                 val y = size.height / 2
                 val x = size.width * (position / last)
-                drawLine(Color(0xFF4A4A4A), Offset(0f, y), Offset(size.width, y), 2.dp.toPx(), StrokeCap.Round)
+                drawLine(Color(0xFF363A45), Offset(0f, y), Offset(size.width, y), 3.dp.toPx(), StrokeCap.Round)
                 for (i in 1 until labels.size - 1) {
                     val tx = size.width * i / last
-                    drawLine(if (tx <= x) Palette.Accent else Color(0xFF5A5A5A), Offset(tx, y - 5.dp.toPx()), Offset(tx, y + 5.dp.toPx()), 2.dp.toPx())
+                    drawLine(if (tx <= x) Palette.Accent else Color(0xFF4C515E), Offset(tx, y - 5.dp.toPx()), Offset(tx, y + 5.dp.toPx()), 2.dp.toPx(), StrokeCap.Round)
                 }
-                drawLine(Palette.Accent, Offset(0f, y), Offset(x, y), 2.dp.toPx(), StrokeCap.Round)
-                drawCircle(Color.White, 11.dp.toPx(), Offset(x.coerceIn(11.dp.toPx(), size.width - 11.dp.toPx()), y))
+                drawLine(Palette.Accent, Offset(0f, y), Offset(x, y), 3.dp.toPx(), StrokeCap.Round)
+                val cx = x.coerceIn(11.dp.toPx(), size.width - 11.dp.toPx())
+                drawCircle(Palette.Accent.copy(alpha = 0.24f), 14.dp.toPx(), Offset(cx, y))
+                drawCircle(Color.White, 10.dp.toPx(), Offset(cx, y))
             }
         }
         Spacer(Modifier.height(6.dp))

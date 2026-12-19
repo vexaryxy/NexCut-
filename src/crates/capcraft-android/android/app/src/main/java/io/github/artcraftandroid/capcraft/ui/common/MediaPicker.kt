@@ -14,6 +14,14 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -68,6 +76,7 @@ import androidx.core.content.ContextCompat
 import io.github.artcraftandroid.capcraft.ui.Glyph
 import io.github.artcraftandroid.capcraft.ui.LucideIcons
 import io.github.artcraftandroid.capcraft.ui.Palette
+import io.github.artcraftandroid.capcraft.ui.Radii
 import io.github.artcraftandroid.capcraft.ui.Type
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -115,7 +124,9 @@ private class Item(val uri: Uri, val video: Boolean, val durationMs: Long, val b
 /** An album: its id (null for all of them), name, how many it holds, and its newest item. */
 private class Album(val id: Long?, val name: String, val count: Int, val cover: Item)
 
-private val thumbs = object : LruCache<String, Bitmap>(48 * 1024 * 1024) {
+private val thumbs = object : LruCache<String, Bitmap>(
+    ((Runtime.getRuntime().maxMemory() / 10L).coerceIn(12L * 1024 * 1024, 40L * 1024 * 1024)).toInt(),
+) {
     override fun sizeOf(key: String, value: Bitmap) = value.byteCount
 }
 
@@ -265,136 +276,266 @@ private fun MediaPickerPage(req: MediaRequest, onClose: () -> Unit, onDone: (Lis
     val multiple = req.multiple || collage
     val shown = all.orEmpty().filter { (collage || it.video == videos) && (album == null || it.bucketId == album) }
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(Color(0xFF0E0E0E))
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-            .statusBarsPadding()
-            .navigationBarsPadding(),
+    val entered = remember { MutableTransitionState(false).apply { targetState = true } }
+    AnimatedVisibility(
+        visibleState = entered,
+        enter = slideInVertically(tween(240, easing = FastOutSlowInEasing)) { it / 12 } + fadeIn(tween(180)),
+        exit = slideOutVertically(tween(180)) { it / 12 } + fadeOut(tween(150)),
     ) {
-        Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp).clickable(onClick = onClose), contentAlignment = Alignment.Center) {
-                Glyph(LucideIcons.X, Color.White, size = 24.dp, description = "Cerrar")
-            }
-            Spacer(Modifier.width(18.dp))
-            Row(Modifier.clickable { albums = !albums }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                val name = album?.let { id -> all?.firstOrNull { it.bucketId == id }?.bucket } ?: "Álbumes"
-                Text(name, style = Type.BodyStrong.copy(color = Color.White, fontSize = 15.sp), maxLines = 1)
-                Spacer(Modifier.width(6.dp))
-                Box(Modifier.size(16.dp).clip(RoundedCornerShape(4.dp)).background(Color.White), contentAlignment = Alignment.Center) {
-                    Glyph(if (albums) LucideIcons.ChevronUp else LucideIcons.ChevronDown, Color.Black, size = 13.dp)
-                }
-            }
-        }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF222222)))
-        Row(Modifier.fillMaxWidth().height(46.dp)) {
-            tabs.forEachIndexed { i, t ->
-                Box(Modifier.weight(1f).fillMaxSize().clickable {
-                    if (tab != i) chosen.clear()
-                    tab = i
-                }, contentAlignment = Alignment.Center) {
-                    Text(
-                        t,
-                        style = Type.Body.copy(
-                            color = if (i == tab) Palette.Accent else Palette.TextSecondary,
-                            fontWeight = if (i == tab) FontWeight.SemiBold else FontWeight.Normal,
-                            fontSize = 15.sp,
-                        ),
-                    )
-                    if (i == tab) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp).background(Palette.Accent))
-                }
-            }
-        }
-        if (partial) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(Palette.SurfaceDark)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                .statusBarsPadding()
+                .navigationBarsPadding(),
+        ) {
+            // Top bar with circular close button and sleek album dropdown pill
             Row(
-                Modifier.fillMaxWidth().background(Color(0xFF1C1C1C)).padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    "NexCut solo puede ver las fotos y vídeos que elegiste",
-                    style = Type.Small.copy(color = Palette.TextSecondary),
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    "Gestionar",
-                    style = Type.Small.copy(color = Palette.Accent, fontWeight = FontWeight.SemiBold),
-                    modifier = Modifier.clickable { more.launch(permissions()) }.padding(horizontal = 10.dp, vertical = 8.dp),
-                )
-            }
-        }
-        Box(Modifier.fillMaxWidth().weight(1f)) {
-            when {
-                all == null -> CircularProgressIndicator(color = Palette.Accent, modifier = Modifier.align(Alignment.Center).size(28.dp), strokeWidth = 2.dp)
-                shown.isEmpty() -> Text(
-                    if (videos) "No hay vídeos" else "No hay fotos",
-                    style = Type.Small.copy(color = Palette.TextSecondary),
-                    modifier = Modifier.align(Alignment.Center),
-                )
-                else -> LazyVerticalGrid(
-                    columns = GridCells.Adaptive(96.dp),
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(top = 2.dp, bottom = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                val closeSource = remember { MutableInteractionSource() }
+                Box(
+                    Modifier
+                        .size(38.dp)
+                        .pressScale(closeSource, 0.92f)
+                        .clip(CircleShape)
+                        .background(Palette.SurfaceCard)
+                        .border(0.75.dp, Palette.HairlineSubtle, CircleShape)
+                        .clickable(interactionSource = closeSource, indication = null, onClick = onClose),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    items(shown, key = { it.uri.toString() }) { item ->
-                        val place = chosen.indexOf(item)
-                        Tile(item, place, imported = item.uri.toString() in imported, onOpen = { previewing = item }, onPick = {
-                            when {
-                                !multiple -> onDone(listOf(item.uri))
-                                place >= 0 -> chosen.remove(item)
-                                chosen.size < (if (collage) 9 else 50) -> chosen.add(item)
-                            }
-                        })
+                    Glyph(LucideIcons.X, Color.White, size = 19.dp, description = "Cerrar")
+                }
+                Spacer(Modifier.width(12.dp))
+                val albumSource = remember { MutableInteractionSource() }
+                Row(
+                    Modifier
+                        .pressScale(albumSource, 0.96f)
+                        .clip(RoundedCornerShape(Radii.Pill))
+                        .background(Palette.SurfaceCard)
+                        .border(0.75.dp, if (albums) Palette.Accent.copy(alpha = 0.55f) else Palette.HairlineSubtle, RoundedCornerShape(Radii.Pill))
+                        .clickable(interactionSource = albumSource, indication = null) { albums = !albums }
+                        .padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val name = album?.let { id -> all?.firstOrNull { it.bucketId == id }?.bucket } ?: "Álbumes"
+                    Text(name, style = Type.BodyStrong.copy(color = Color.White, fontSize = 14.sp), maxLines = 1)
+                    Spacer(Modifier.width(6.dp))
+                    Glyph(
+                        if (albums) LucideIcons.ChevronUp else LucideIcons.ChevronDown,
+                        if (albums) Palette.Accent else Palette.TextSecondary,
+                        size = 16.dp,
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                if (shown.isNotEmpty() && !albums) {
+                    Text(
+                        "${shown.size}",
+                        style = Type.Caption.copy(color = Palette.TextSecondary, fontWeight = FontWeight.Medium),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(Radii.Chip))
+                            .background(Palette.SurfaceCard)
+                            .padding(horizontal = 9.dp, vertical = 4.dp),
+                    )
+                }
+            }
+            Divider()
+            // Modern segmented tab bar
+            Row(Modifier.fillMaxWidth().height(46.dp).background(Palette.SurfaceDark)) {
+                tabs.forEachIndexed { i, t ->
+                    val active = i == tab
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxSize()
+                            .clickable {
+                                if (tab != i) chosen.clear()
+                                tab = i
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            t,
+                            style = Type.Body.copy(
+                                color = if (active) Palette.Accent else Palette.TextSecondary,
+                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                fontSize = 14.5.sp,
+                            ),
+                        )
+                        if (active) {
+                            Box(
+                                Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .width(44.dp)
+                                    .height(2.5.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(Palette.Accent),
+                            )
+                        }
                     }
                 }
             }
-            if (albums) {
-                AlbumList(all.orEmpty().filter { collage || it.video == videos }, album) { id ->
-                    album = id
-                    albums = false
+            Divider()
+            if (partial) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .clip(RoundedCornerShape(Radii.Tile))
+                        .background(Palette.SurfaceCard)
+                        .border(0.75.dp, Palette.HairlineSubtle, RoundedCornerShape(Radii.Tile))
+                        .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Glyph(LucideIcons.Info, Palette.Accent, size = 16.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        "NexCut solo ve los archivos que elegiste",
+                        style = Type.Small.copy(color = Palette.TextSecondary, fontSize = 12.sp),
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        "Gestionar",
+                        style = Type.Small.copy(color = Palette.Accent, fontWeight = FontWeight.SemiBold),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { more.launch(permissions()) }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                    )
                 }
             }
-        }
-        if (multiple) {
-            Box(Modifier.fillMaxWidth().background(Color(0xFF1A1A1A))) {
-                Column(Modifier.fillMaxWidth()) {
+            Box(Modifier.fillMaxWidth().weight(1f)) {
+                when {
+                    all == null -> CircularProgressIndicator(
+                        color = Palette.Accent,
+                        modifier = Modifier.align(Alignment.Center).size(30.dp),
+                        strokeWidth = 2.5.dp,
+                    )
+                    shown.isEmpty() -> Column(
+                        Modifier.align(Alignment.Center).padding(32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box(
+                            Modifier
+                                .size(56.dp)
+                                .clip(CircleShape)
+                                .background(Palette.SurfaceCard)
+                                .border(0.75.dp, Palette.HairlineSubtle, CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Glyph(if (videos) LucideIcons.Film else LucideIcons.Image, Palette.TextSecondary, size = 24.dp)
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            if (videos) "No hay vídeos disponibles" else "No hay fotos disponibles",
+                            style = Type.Small.copy(color = Palette.TextSecondary),
+                        )
+                    }
+                    else -> LazyVerticalGrid(
+                        columns = GridCells.Adaptive(98.dp),
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        items(shown, key = { it.uri.toString() }) { item ->
+                            val place = chosen.indexOf(item)
+                            Tile(
+                                item = item,
+                                place = place,
+                                imported = item.uri.toString() in imported,
+                                onOpen = { previewing = item },
+                                onPick = {
+                                    when {
+                                        !multiple -> onDone(listOf(item.uri))
+                                        place >= 0 -> chosen.remove(item)
+                                        chosen.size < (if (collage) 9 else 50) -> chosen.add(item)
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = albums,
+                    enter = fadeIn(tween(180)) + slideInVertically(tween(220, easing = FastOutSlowInEasing)) { -it / 10 },
+                    exit = fadeOut(tween(140)) + slideOutVertically(tween(140)) { -it / 10 },
+                ) {
+                    AlbumList(all.orEmpty().filter { collage || it.video == videos }, album) { id ->
+                        album = id
+                        albums = false
+                    }
+                }
+            }
+            if (multiple) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(Palette.SurfaceElevated),
+                ) {
+                    Divider()
                     if (chosen.isNotEmpty()) {
                         LazyRow(
-                            Modifier.fillMaxWidth().height(78.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                            Modifier.fillMaxWidth().height(80.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             items(chosen.toList(), key = { it.uri.toString() }) { item ->
-                                Box(Modifier.size(56.dp)) {
-                                    Thumb(item, Modifier.fillMaxSize().clip(RoundedCornerShape(4.dp)))
+                                Box(Modifier.size(58.dp)) {
+                                    Thumb(
+                                        item,
+                                        Modifier
+                                            .fillMaxSize()
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .border(0.75.dp, Palette.HairlineStrong, RoundedCornerShape(8.dp)),
+                                    )
                                     if (item.video) {
-                                        Text(clock(item.durationMs), style = shadowed(11), modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp))
+                                        Text(
+                                            clock(item.durationMs),
+                                            style = shadowed(10),
+                                            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp),
+                                        )
                                     }
                                     Box(
-                                        Modifier.align(Alignment.TopEnd).padding(top = 0.dp).size(18.dp).clip(CircleShape).background(Color.White)
+                                        Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(2.dp)
+                                            .size(18.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(0xE6000000))
+                                            .border(0.75.dp, Color.White.copy(alpha = 0.6f), CircleShape)
                                             .clickable { chosen.remove(item) },
                                         contentAlignment = Alignment.Center,
-                                    ) { Glyph(LucideIcons.Minus, Color.Black, size = 12.dp, description = "Quitar") }
+                                    ) { Glyph(LucideIcons.X, Color.White, size = 10.dp, description = "Quitar") }
                                 }
                             }
                         }
+                        Divider()
                     }
-                    Row(Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (collage) Text("Elige de 2 a 9", style = Type.Small.copy(color = Palette.TextSecondary, fontSize = 13.sp))
-                        Spacer(Modifier.weight(1f))
+                    Row(
+                        Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val hintText = when {
+                            collage -> "Elige de 2 a 9 (${chosen.size})"
+                            chosen.isNotEmpty() -> "${chosen.size} seleccionado${if (chosen.size == 1) "" else "s"}"
+                            else -> "Toca un archivo para seleccionarlo"
+                        }
+                        Text(
+                            hintText,
+                            style = Type.Small.copy(color = Palette.TextSecondary, fontSize = 12.5.sp),
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(Modifier.width(12.dp))
                         val ready = if (collage) chosen.size >= 2 else chosen.isNotEmpty()
-                        Box(
-                            Modifier.clip(RoundedCornerShape(8.dp))
-                                .background(if (ready) Palette.Accent else Color(0xFF1C5A60))
-                                .clickable(enabled = ready) { if (collage) onCollage(chosen.map { it.uri }) else onDone(chosen.map { it.uri }) }
-                                .padding(horizontal = 18.dp, vertical = 9.dp),
+                        PrimaryButton(
+                            label = if (ready) "Añadir (${chosen.size})" else "Añadir",
+                            enabled = ready,
+                            modifier = Modifier.height(40.dp),
                         ) {
-                            Text(
-                                if (ready) "Añadir (${chosen.size})" else "Añadir",
-                                style = Type.BodyStrong.copy(color = if (ready) Color.White else Color(0xFF7FA9AD), fontSize = 14.sp),
-                            )
+                            if (collage) onCollage(chosen.map { it.uri }) else onDone(chosen.map { it.uri })
                         }
                     }
                 }
@@ -432,29 +573,66 @@ private fun shadowed(size: Int) = Type.Small.copy(
  */
 @Composable
 private fun Tile(item: Item, place: Int, imported: Boolean, onOpen: () -> Unit, onPick: () -> Unit) {
-    Box(Modifier.fillMaxWidth().aspectRatio(1f).clickable(onClick = onOpen)) {
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .aspectRatio(1f)
+            .clip(shape)
+            .border(
+                width = if (place >= 0) 2.dp else 0.5.dp,
+                color = if (place >= 0) Palette.Accent else Palette.HairlineSubtle,
+                shape = shape,
+            )
+            .clickable(onClick = onOpen),
+    ) {
         Thumb(item, Modifier.fillMaxSize())
-        if (place >= 0) Box(Modifier.fillMaxSize().background(Color(0x7A06343A)))
-        // already in the project, as the reference marks it
+        if (place >= 0) Box(Modifier.fillMaxSize().background(Color(0x5500CAE0)))
         if (imported) {
             Text(
                 "Importado",
-                style = Type.Small.copy(color = Color.White, fontSize = 10.sp),
-                modifier = Modifier.align(Alignment.TopStart).padding(4.dp).clip(RoundedCornerShape(3.dp))
-                    .background(Color(0x99000000)).padding(horizontal = 4.dp, vertical = 1.dp),
+                style = Type.Tiny.copy(color = Color.White, fontWeight = FontWeight.Medium),
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(5.dp)
+                    .clip(RoundedCornerShape(5.dp))
+                    .background(Color(0xBA000000))
+                    .padding(horizontal = 5.dp, vertical = 2.dp),
             )
         }
         if (item.video) {
-            Text(clock(item.durationMs), style = shadowed(12), modifier = Modifier.align(Alignment.BottomEnd).padding(end = 6.dp, bottom = 4.dp))
+            Text(
+                clock(item.durationMs),
+                style = shadowed(11).copy(fontWeight = FontWeight.Medium),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(5.dp)
+                    .clip(RoundedCornerShape(5.dp))
+                    .background(Color(0x9E000000))
+                    .padding(horizontal = 5.dp, vertical = 1.5.dp),
+            )
         }
-        // the ring, with room round it for a thumb
-        Box(Modifier.align(Alignment.TopEnd).size(40.dp).clickable(onClick = onPick), contentAlignment = Alignment.Center) {
+        // Selection ring with comfortable touch target
+        Box(
+            Modifier.align(Alignment.TopEnd).size(40.dp).clickable(onClick = onPick),
+            contentAlignment = Alignment.Center,
+        ) {
             Box(
-                Modifier.size(20.dp).clip(CircleShape)
-                    .then(if (place >= 0) Modifier.background(Palette.Accent) else Modifier.border(1.5.dp, Color.White, CircleShape)),
+                Modifier
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .then(
+                        if (place >= 0) Modifier.background(Palette.Accent)
+                        else Modifier.background(Color(0x55000000)).border(1.5.dp, Color.White, CircleShape),
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
-                if (place >= 0) Text("${place + 1}", style = Type.Small.copy(color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold))
+                if (place >= 0) {
+                    Text(
+                        "${place + 1}",
+                        style = Type.Small.copy(color = Palette.OnAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold),
+                    )
+                }
             }
         }
     }
@@ -486,27 +664,60 @@ private fun MediaPreview(item: Item, place: Int, multiple: Boolean, onClose: () 
         } else {
             picture?.let { Image(it.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize()) }
         }
-        Row(Modifier.fillMaxWidth().statusBarsPadding().height(52.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp).clickable(onClick = onClose), contentAlignment = Alignment.Center) {
-                Glyph(LucideIcons.ChevronLeft, Color.White, size = 26.dp, description = "Atrás")
+        Row(
+            Modifier.fillMaxWidth().statusBarsPadding().height(56.dp).padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(Color(0x88000000))
+                    .border(0.75.dp, Palette.HairlineStrong, CircleShape)
+                    .clickable(onClick = onClose),
+                contentAlignment = Alignment.Center,
+            ) {
+                Glyph(LucideIcons.ChevronLeft, Color.White, size = 22.dp, description = "Atrás")
             }
             Spacer(Modifier.weight(1f))
             if (multiple) {
-                Box(Modifier.size(44.dp).clickable(onClick = onPick), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(Color(0x88000000))
+                        .clickable(onClick = onPick),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Box(
-                        Modifier.size(24.dp).clip(CircleShape)
-                            .then(if (place >= 0) Modifier.background(Palette.Accent) else Modifier.border(1.5.dp, Color.White, CircleShape)),
+                        Modifier
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .then(
+                                if (place >= 0) Modifier.background(Palette.Accent)
+                                else Modifier.border(1.5.dp, Color.White, CircleShape),
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (place >= 0) Text("${place + 1}", style = Type.Small.copy(color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold))
+                        if (place >= 0) {
+                            Text(
+                                "${place + 1}",
+                                style = Type.Small.copy(color = Palette.OnAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold),
+                            )
+                        }
                     }
                 }
             }
         }
-        Box(
-            Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp).clip(RoundedCornerShape(8.dp))
-                .background(Palette.Accent).clickable(onClick = onAdd).padding(horizontal = 22.dp, vertical = 10.dp),
-        ) { Text("Añadir", style = Type.BodyStrong.copy(color = Color.White, fontSize = 14.sp)) }
+        PrimaryButton(
+            label = "Añadir",
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .navigationBarsPadding()
+                .padding(16.dp)
+                .height(42.dp),
+            onClick = onAdd,
+        )
     }
 }
 
@@ -522,12 +733,12 @@ private fun Thumb(item: Item, modifier: Modifier) {
             }
         }
     }
-    Box(modifier.background(Color(0xFF1F1F1F))) {
+    Box(modifier.background(Palette.SurfaceCard)) {
         picture?.let { Image(it.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
     }
 }
 
-/** The albums of [items], all of them first, as a list over the grid. */
+/** The albums of [items], all of them first, styled as modern dark cards over the grid. */
 @Composable
 private fun AlbumList(items: List<Item>, current: Long?, onChoose: (Long?) -> Unit) {
     val list = remember(items) {
@@ -537,17 +748,43 @@ private fun AlbumList(items: List<Item>, current: Long?, onChoose: (Long?) -> Un
             groups.forEach { (id, group) -> add(Album(id, group.first().bucket.ifEmpty { "Otros" }, group.size, group.first())) }
         }
     }
-    LazyColumn(Modifier.fillMaxSize().background(Color(0xFF0E0E0E))) {
+    LazyColumn(
+        Modifier.fillMaxSize().background(Palette.SurfaceDark),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         items(list, key = { it.id ?: -1L }) { a ->
+            val selected = a.id == current
+            val shape = RoundedCornerShape(Radii.Card)
             Row(
-                Modifier.fillMaxWidth().clickable { onChoose(a.id) }.padding(horizontal = 16.dp, vertical = 8.dp),
+                Modifier
+                    .fillMaxWidth()
+                    .clip(shape)
+                    .background(if (selected) Palette.AccentSoft else Palette.SurfaceCard)
+                    .border(
+                        0.75.dp,
+                        if (selected) Palette.Accent.copy(alpha = 0.5f) else Palette.HairlineSubtle,
+                        shape,
+                    )
+                    .clickable { onChoose(a.id) }
+                    .padding(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Thumb(a.cover, Modifier.size(56.dp).clip(RoundedCornerShape(6.dp)))
+                Thumb(a.cover, Modifier.size(54.dp).clip(RoundedCornerShape(10.dp)))
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(a.name, style = Type.Body.copy(color = if (a.id == current) Palette.Accent else Color.White), maxLines = 1)
-                    Text("${a.count}", style = Type.Small.copy(color = Palette.TextSecondary, fontSize = 12.sp))
+                    Text(
+                        a.name,
+                        style = Type.BodyStrong.copy(color = if (selected) Palette.Accent else Color.White),
+                        maxLines = 1,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text("${a.count} elemento${if (a.count == 1) "" else "s"}", style = Type.Small)
+                }
+                if (selected) {
+                    Glyph(LucideIcons.Check, Palette.Accent, size = 18.dp)
+                } else {
+                    Glyph(LucideIcons.ChevronRight, Palette.TextTertiary, size = 18.dp)
                 }
             }
         }

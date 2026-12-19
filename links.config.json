@@ -1,0 +1,30 @@
+{
+  "domain": "https://nexcut.com",
+  "defaultStatusCode": 301,
+  "routes": [
+    {
+      "id": "github",
+      "path": "/github",
+      "target": "https://github.com/vexaryxy/",
+      "statusCode": 301,
+      "label": "Creador",
+      "description": "Perfil oficial de Veyrion en GitHub"
+    },
+    {
+      "id": "download",
+      "path": "/download",
+      "target": "https://github.com/vexaryxy/NexCut-apk",
+      "statusCode": 301,
+      "label": "Descargar NEXCUT",
+      "description": "Repositorio oficial de descarga de NEXCUT para Android"
+    },
+    {
+      "id": "support",
+      "path": "/support",
+      "target": "https://wa.me/5491162424280",
+      "statusCode": 301,
+      "label": "Soporte por WhatsApp",
+      "description": "Atención directa de soporte por WhatsApp"
+    }
+  ]
+}

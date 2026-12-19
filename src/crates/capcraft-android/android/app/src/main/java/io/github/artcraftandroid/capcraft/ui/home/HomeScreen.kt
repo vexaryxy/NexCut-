@@ -8,18 +8,33 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,10 +50,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -91,12 +108,17 @@ import io.github.artcraftandroid.capcraft.core.renameProject
 import io.github.artcraftandroid.capcraft.engine.Threads
 import io.github.artcraftandroid.capcraft.engine.clock
 import io.github.artcraftandroid.capcraft.engine.userMessage
+import io.github.artcraftandroid.capcraft.R
 import io.github.artcraftandroid.capcraft.ui.Glyph
 import io.github.artcraftandroid.capcraft.ui.LucideIcons
 import io.github.artcraftandroid.capcraft.ui.MaterialIcons
 import io.github.artcraftandroid.capcraft.ui.Palette
+import io.github.artcraftandroid.capcraft.ui.Radii
 import io.github.artcraftandroid.capcraft.ui.Type
+import io.github.artcraftandroid.capcraft.ui.common.PrimaryButton
+import io.github.artcraftandroid.capcraft.ui.common.SecondaryButton
 import io.github.artcraftandroid.capcraft.ui.common.Toast
+import io.github.artcraftandroid.capcraft.ui.common.pressScale
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -358,70 +380,81 @@ fun HomeScreen(
     Box(Modifier.fillMaxSize().background(Home.Background)) {
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                when (tab) {
-                    0 -> EditTab(
-                        projects = projects.orEmpty(),
-                        onNewVideo = ::newVideo,
-                        onCaptions = {
-                            // Edit photo: a photo of the phone's, opened as the editor's picture
-                            tool = "photo"
-                            io.github.artcraftandroid.capcraft.ui.common.MediaPick.open(
-                                io.github.artcraftandroid.capcraft.ui.common.MediaKinds.IMAGE,
-                                multiple = false,
-                                onCancel = { tool = null },
-                                // the picker's second tab, as the reference's photo editor has it
-                                onCollage = { uris ->
+                AnimatedContent(
+                    targetState = tab,
+                    transitionSpec = {
+                        val forward = targetState > initialState
+                        (fadeIn(tween(200, easing = FastOutSlowInEasing)) +
+                            slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { if (forward) it / 16 else -it / 16 }) togetherWith
+                            (fadeOut(tween(140)) + slideOutHorizontally(tween(160)) { if (forward) -it / 20 else it / 20 })
+                    },
+                    label = "home_tabs",
+                ) { activeTab ->
+                    when (activeTab) {
+                        0 -> EditTab(
+                            projects = projects.orEmpty(),
+                            onNewVideo = ::newVideo,
+                            onCaptions = {
+                                // Edit photo: a photo of the phone's, opened as the editor's picture
+                                tool = "photo"
+                                io.github.artcraftandroid.capcraft.ui.common.MediaPick.open(
+                                    io.github.artcraftandroid.capcraft.ui.common.MediaKinds.IMAGE,
+                                    multiple = false,
+                                    onCancel = { tool = null },
+                                    // the picker's second tab, as the reference's photo editor has it
+                                    onCollage = { uris ->
+                                        tool = null
+                                        startProject(uris, "collage")
+                                    },
+                                ) { uris ->
                                     tool = null
-                                    startProject(uris, "collage")
-                                },
-                            ) { uris ->
-                                tool = null
-                                startProject(uris, "photo")
-                            }
-                        },
-                        onShortcut = {
-                            when (it.id) {
-                                "camera" -> shoot()
-                                "audiotools" -> audioTools = true
-                                "phototools" -> photoTools = true
-                                else -> shortcut(it.id, it.videoOnly)
-                            }
-                        },
-                        onOpen = { edit(it.path, emptyList(), null) },
-                        onAllProjects = { tab = 1 },
-                        onSearch = { tab = 1; searching = true },
-                    )
-                    1 -> ProjectsTab(
-                        projects = projects,
-                        searching = searching,
-                        onSearching = { searching = it },
-                        managing = managing,
-                        onManaging = { managing = it },
-                        onOpen = { edit(it.path, emptyList(), null) },
-                        onMenu = { menuFor = it },
-                        onCreate = ::newVideo,
-                        trash = trash,
-                        showingTrash = showingTrash,
-                        onShowTrash = { showingTrash = it; managing = null },
-                        onTrashMenu = { trashMenu = it },
-                    )
-                    else -> MeTab(
-                        projects = projects.orEmpty(),
-                        trash = trash.orEmpty(),
-                        onOpenTrash = {
-                            showingTrash = true
-                            managing = null
-                            searching = false
-                            tab = 1
-                        },
-                        onTrashEmptied = {
-                            refresh++
-                            message = it
-                        },
-                        onLicences = { licences = true },
-                        onAbout = { about = true },
-                        onCleared = { message = it },
-                    )
+                                    startProject(uris, "photo")
+                                }
+                            },
+                            onShortcut = {
+                                when (it.id) {
+                                    "camera" -> shoot()
+                                    "audiotools" -> audioTools = true
+                                    "phototools" -> photoTools = true
+                                    else -> shortcut(it.id, it.videoOnly)
+                                }
+                            },
+                            onOpen = { edit(it.path, emptyList(), null) },
+                            onAllProjects = { tab = 1 },
+                            onSearch = { tab = 1; searching = true },
+                        )
+                        1 -> ProjectsTab(
+                            projects = projects,
+                            searching = searching,
+                            onSearching = { searching = it },
+                            managing = managing,
+                            onManaging = { managing = it },
+                            onOpen = { edit(it.path, emptyList(), null) },
+                            onMenu = { menuFor = it },
+                            onCreate = ::newVideo,
+                            trash = trash,
+                            showingTrash = showingTrash,
+                            onShowTrash = { showingTrash = it; managing = null },
+                            onTrashMenu = { trashMenu = it },
+                        )
+                        else -> MeTab(
+                            projects = projects.orEmpty(),
+                            trash = trash.orEmpty(),
+                            onOpenTrash = {
+                                showingTrash = true
+                                managing = null
+                                searching = false
+                                tab = 1
+                            },
+                            onTrashEmptied = {
+                                refresh++
+                                message = it
+                            },
+                            onLicences = { licences = true },
+                            onAbout = { about = true },
+                            onCleared = { message = it },
+                        )
+                    }
                 }
             }
             val picked = managing
@@ -440,13 +473,21 @@ fun HomeScreen(
             }
         }
 
-        if (audioTools) {
+        AnimatedVisibility(
+            visible = audioTools,
+            enter = fadeIn(tween(200)),
+            exit = fadeOut(tween(160)),
+        ) {
             ToolsSheet("Herramientas de audio", AUDIO_TOOLS, onClose = { audioTools = false }) { id ->
                 audioTools = false
                 shortcut(id, videoOnly = true)
             }
         }
-        if (photoTools) {
+        AnimatedVisibility(
+            visible = photoTools,
+            enter = fadeIn(tween(200)),
+            exit = fadeOut(tween(160)),
+        ) {
             ToolsSheet("Herramientas de foto", PHOTO_TOOLS, onClose = { photoTools = false }) { id ->
                 photoTools = false
                 val kinds = when (id) {
@@ -537,6 +578,7 @@ fun HomeScreen(
             HomeConfirm(
                 text = "¿Eliminar este proyecto definitivamente? Esta acción no se puede deshacer.",
                 confirm = "Eliminar",
+                destructive = true,
                 onDismiss = { purging = null },
             ) {
                 purging = null
@@ -547,8 +589,16 @@ fun HomeScreen(
                 }
             }
         }
-        if (about) AboutScreen(onBack = { about = false })
-        if (licences) LicencesScreen(onBack = { licences = false })
+        AnimatedVisibility(
+            visible = about,
+            enter = slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { it / 6 } + fadeIn(tween(180)),
+            exit = slideOutHorizontally(tween(180)) { it / 6 } + fadeOut(tween(150)),
+        ) { AboutScreen(onBack = { about = false }) }
+        AnimatedVisibility(
+            visible = licences,
+            enter = slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { it / 6 } + fadeIn(tween(180)),
+            exit = slideOutHorizontally(tween(180)) { it / 6 } + fadeOut(tween(150)),
+        ) { LicencesScreen(onBack = { licences = false }) }
         Toast(message) { message = null }
     }
 }
@@ -830,26 +880,55 @@ private fun EditTab(
 }
 
 /**
- * Audio tools: a frosted page over Home, its tools listed at the foot with a line each, and a round
- * button to close it, as the reference shows its own.
+ * Audio & photo tools overlay: a deep obsidian frosted sheet over Home, with modern card rows,
+ * icons, descriptions, and a sleek circular close button.
  */
 @Composable
 private fun ToolsSheet(title: String, tools: List<Triple<String, String, String>>, onClose: () -> Unit, onTool: (String) -> Unit) {
     androidx.activity.compose.BackHandler(onBack = onClose)
     Box(
-        Modifier.fillMaxSize()
-            .background(Brush.verticalGradient(Home.Wash))
-            .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {},
+        Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(Color(0xEE07141A), Color(0xF5090A0D), Color(0xFA000000))))
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose),
+        contentAlignment = Alignment.BottomCenter,
     ) {
-        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().navigationBarsPadding().padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
-            Text(title, style = ink(22f, FontWeight.Bold))
-            Spacer(Modifier.height(18.dp))
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .widthIn(max = 560.dp)
+                .navigationBarsPadding()
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                .padding(horizontal = 20.dp, vertical = 22.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SparkleStar(color = Palette.Accent, pulse = 0.9f, modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(title, style = ink(22f, FontWeight.Bold, Color.White))
+            }
+            Spacer(Modifier.height(16.dp))
             tools.forEach { (id, name, line) ->
+                val shape = RoundedCornerShape(Radii.Card)
+                val source = remember(id) { MutableInteractionSource() }
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onTool(id) }.padding(vertical = 8.dp),
+                    Modifier
+                        .fillMaxWidth()
+                        .pressScale(source, 0.975f)
+                        .clip(shape)
+                        .background(Palette.SurfaceElevated.copy(alpha = 0.92f))
+                        .border(0.75.dp, Palette.HairlineSubtle, shape)
+                        .clickable(interactionSource = source, indication = null) { onTool(id) }
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(Modifier.size(52.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Home.Round), contentAlignment = Alignment.Center) {
+                    Box(
+                        Modifier
+                            .size(46.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Palette.AccentSoft)
+                            .border(0.75.dp, Palette.Accent.copy(alpha = 0.35f), RoundedCornerShape(12.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Glyph(
                             when (id) {
                                 "record" -> LucideIcons.Mic
@@ -860,23 +939,34 @@ private fun ToolsSheet(title: String, tools: List<Triple<String, String, String>
                                 "framecapture" -> LucideIcons.ImagePlay
                                 else -> LucideIcons.AudioLines
                             },
-                            Home.Ink,
-                            size = 22.dp,
+                            Palette.Accent,
+                            size = 21.dp,
                         )
                     }
-                    Spacer(Modifier.width(16.dp))
-                    Column {
-                        Text(name, style = ink(16f, FontWeight.Medium))
-                        Text(line, style = ink(13f, color = Home.Muted))
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(name, style = ink(15.5f, FontWeight.SemiBold, Color.White))
+                        Spacer(Modifier.height(2.dp))
+                        Text(line, style = ink(12.5f, color = Palette.TextSecondary), maxLines = 2)
                     }
+                    Spacer(Modifier.width(8.dp))
+                    Glyph(LucideIcons.ChevronRight, Palette.TextTertiary, size = 18.dp)
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
             }
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(6.dp))
+            val closeSource = remember { MutableInteractionSource() }
             Box(
-                Modifier.size(52.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Home.Round).clickable(onClick = onClose),
+                Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .size(48.dp)
+                    .pressScale(closeSource, 0.92f)
+                    .clip(CircleShape)
+                    .background(Palette.SurfaceCard)
+                    .border(0.75.dp, Palette.HairlineStrong, CircleShape)
+                    .clickable(interactionSource = closeSource, indication = null, onClick = onClose),
                 contentAlignment = Alignment.Center,
-            ) { Glyph(LucideIcons.X, Home.Ink, size = 20.dp, description = "Cerrar") }
+            ) { Glyph(LucideIcons.X, Color.White, size = 20.dp, description = "Cerrar") }
         }
     }
 }
@@ -1386,7 +1476,7 @@ private fun ProjectsTab(
     onTrashMenu: (ProjectSummary) -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
-    // All, Video and Photo, as the reference's chips sort its projects
+    // All, Video and Photo filter chips
     var kind by remember { mutableIntStateOf(0) }
     val shown = projects?.let { list ->
         val sorted = when (kind) {
@@ -1396,104 +1486,223 @@ private fun ProjectsTab(
         }
         if (searching && query.isNotBlank()) sorted.filter { it.name.contains(query.trim(), ignoreCase = true) } else sorted
     }
-    Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            Row(Modifier.fillMaxWidth().height(56.dp).padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Box(Modifier.fillMaxSize().background(Home.Background), contentAlignment = Alignment.TopCenter) {
+        Column(Modifier.fillMaxSize().widthIn(max = 680.dp).statusBarsPadding()) {
+            // Header bar with search field or circular search button
+            Row(
+                Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 if (searching) {
                     val focus = remember { FocusRequester() }
                     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
                     Row(
-                        Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(8.dp)).background(Home.Tile).padding(horizontal = 10.dp),
+                        Modifier
+                            .weight(1f)
+                            .height(40.dp)
+                            .clip(RoundedCornerShape(Radii.Input))
+                            .background(Palette.SurfaceCard)
+                            .border(0.75.dp, Palette.Accent.copy(alpha = 0.45f), RoundedCornerShape(Radii.Input))
+                            .padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Glyph(LucideIcons.Search, Home.Muted, size = 18.dp)
+                        Glyph(LucideIcons.Search, Palette.Accent, size = 17.dp)
                         Spacer(Modifier.width(8.dp))
                         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                            if (query.isEmpty()) Text("Buscar proyectos", style = ink(15f, color = Home.Muted))
+                            if (query.isEmpty()) Text("Buscar proyectos", style = ink(14.5f, color = Palette.TextSecondary))
                             BasicTextField(
                                 value = query,
                                 onValueChange = { query = it },
                                 singleLine = true,
-                                textStyle = ink(15f),
+                                textStyle = ink(14.5f),
                                 cursorBrush = SolidColor(Palette.Accent),
                                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
                             )
                         }
+                        if (query.isNotEmpty()) {
+                            Box(Modifier.size(26.dp).clickable { query = "" }, contentAlignment = Alignment.Center) {
+                                Glyph(LucideIcons.X, Palette.TextSecondary, size = 14.dp, description = "Limpiar")
+                            }
+                        }
                     }
+                    Spacer(Modifier.width(6.dp))
                     Text(
                         "Cancelar",
-                        style = ink(15f),
-                        modifier = Modifier.clickable { query = ""; onSearching(false) }.padding(horizontal = 10.dp, vertical = 8.dp),
+                        style = ink(14f, FontWeight.Medium, Palette.Accent),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { query = ""; onSearching(false) }
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
                     )
                 } else {
-                    Text("Proyectos", style = ink(22f, FontWeight.Bold), modifier = Modifier.weight(1f))
-                    Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable { onSearching(true) }, contentAlignment = Alignment.Center) {
-                        Glyph(LucideIcons.Search, Home.Ink, size = 24.dp, description = "Buscar proyectos")
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Proyectos", style = ink(22f, FontWeight.Bold, Color.White))
+                        Spacer(Modifier.width(7.dp))
+                        SparkleStar(color = Palette.Gold, pulse = 0.85f, modifier = Modifier.size(12.dp))
+                    }
+                    val searchSource = remember { MutableInteractionSource() }
+                    Box(
+                        Modifier
+                            .size(38.dp)
+                            .pressScale(searchSource, 0.92f)
+                            .clip(CircleShape)
+                            .background(Palette.SurfaceCard)
+                            .border(0.75.dp, Palette.HairlineSubtle, CircleShape)
+                            .clickable(interactionSource = searchSource, indication = null) { onSearching(true) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Glyph(LucideIcons.Search, Color.White, size = 18.dp, description = "Buscar proyectos")
                     }
                 }
             }
-            // the shelves along the top, as the reference has its Local and Trash
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
-                listOf("Local" to false, "Papelera" to true).forEach { (label, isTrash) ->
+            // Local / Trash shelves with active cyan indicator & counts
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                listOf(
+                    Triple("Local", false, projects?.size ?: 0),
+                    Triple("Papelera", true, trash?.size ?: 0),
+                ).forEach { (label, isTrash, count) ->
                     val on = showingTrash == isTrash
                     Column(
-                        Modifier.clickable { onShowTrash(isTrash) }.padding(horizontal = 10.dp, vertical = 8.dp),
+                        Modifier
+                            .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
+                            .clickable { onShowTrash(isTrash) }
+                            .padding(top = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Text(label, style = ink(15f, if (on) FontWeight.SemiBold else FontWeight.Normal, if (on) Home.Ink else Home.Muted))
-                        Spacer(Modifier.height(6.dp))
-                        Box(Modifier.size(28.dp, 2.dp).background(if (on) Home.Ink else Color.Transparent))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                label,
+                                style = ink(
+                                    14.5f,
+                                    if (on) FontWeight.SemiBold else FontWeight.Medium,
+                                    if (on) Palette.Accent else Palette.TextSecondary,
+                                ),
+                            )
+                            if (count > 0) {
+                                Spacer(Modifier.width(5.dp))
+                                Text(
+                                    "$count",
+                                    style = ink(
+                                        11f,
+                                        FontWeight.SemiBold,
+                                        if (on) Palette.Accent else Palette.TextTertiary,
+                                    ),
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(if (on) Palette.AccentSoft else Palette.SurfaceCard)
+                                        .padding(horizontal = 5.dp, vertical = 1.dp),
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Box(
+                            Modifier
+                                .width(34.dp)
+                                .height(2.5.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(if (on) Palette.Accent else Color.Transparent),
+                        )
                     }
                 }
             }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Home.Hairline))
+            Box(Modifier.fillMaxWidth().height(0.75.dp).background(Palette.HairlineSubtle))
             if (showingTrash) {
-                Text(
-                    "Los proyectos aquí se eliminan definitivamente tras 30 días.",
-                    style = ink(13f, color = Home.Muted),
-                    modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 4.dp),
-                )
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .clip(RoundedCornerShape(Radii.Tile))
+                        .background(Palette.SurfaceCard)
+                        .border(0.75.dp, Palette.HairlineSubtle, RoundedCornerShape(Radii.Tile))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Glyph(LucideIcons.Info, Palette.TextSecondary, size = 16.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        "Los proyectos aquí se eliminan definitivamente tras 30 días.",
+                        style = ink(12.5f, color = Palette.TextSecondary),
+                    )
+                }
                 val bin = trash
                 when {
                     bin == null -> Unit
-                    bin.isEmpty() -> Box(Modifier.fillMaxWidth().padding(top = 96.dp), contentAlignment = Alignment.Center) {
-                        Text("La papelera está vacía", style = ink(14f, color = Home.Muted))
-                    }
-                    else -> LazyColumn(Modifier.fillMaxSize()) {
-                        items(bin, key = { it.path }) { p -> ProjectRow(p, ticked = null, onOpen = { onTrashMenu(p) }, onMenu = { onTrashMenu(p) }) }
+                    bin.isEmpty() -> EmptyStateBox(
+                        icon = LucideIcons.Trash2,
+                        title = "La papelera está vacía",
+                        caption = "Los proyectos que elimines aparecerán aquí durante 30 días.",
+                    )
+                    else -> LazyColumn(
+                        Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(bin, key = { it.path }) { p ->
+                            ProjectRow(p, ticked = null, onOpen = { onTrashMenu(p) }, onMenu = { onTrashMenu(p) })
+                        }
                     }
                 }
                 return@Column
             }
             if (!projects.isNullOrEmpty()) {
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 12.dp, bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Todos", "Vídeo", "Foto").forEachIndexed { i, name ->
-                        Box(
-                            Modifier.height(34.dp).clip(RoundedCornerShape(8.dp))
-                                .border(if (i == kind) 1.5.dp else 1.dp, if (i == kind) Home.Ink else Home.Hairline, RoundedCornerShape(8.dp))
-                                .clickable { kind = i }.padding(horizontal = 18.dp),
-                            contentAlignment = Alignment.Center,
-                        ) { Text(name, style = ink(14f, if (i == kind) FontWeight.Medium else FontWeight.Normal)) }
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Todos", "Vídeo", "Foto").forEachIndexed { i, name ->
+                            val active = i == kind
+                            val chipShape = RoundedCornerShape(Radii.Chip)
+                            Box(
+                                Modifier
+                                    .height(34.dp)
+                                    .clip(chipShape)
+                                    .background(if (active) Palette.AccentSoft else Palette.SurfaceCard)
+                                    .border(
+                                        if (active) 1.dp else 0.75.dp,
+                                        if (active) Palette.Accent.copy(alpha = 0.6f) else Palette.HairlineSubtle,
+                                        chipShape,
+                                    )
+                                    .clickable { kind = i }
+                                    .padding(horizontal = 15.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    name,
+                                    style = ink(
+                                        13f,
+                                        if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                        if (active) Palette.Accent else Palette.TextSecondary,
+                                    ),
+                                )
+                            }
+                        }
                     }
-                }
-                val count = shown?.size ?: projects.size
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("$count proyecto${if (count == 1) "" else "s"}", style = ink(16f, FontWeight.Medium), modifier = Modifier.weight(1f))
                     Text(
                         if (managing == null) "Seleccionar" else "Listo",
-                        style = ink(15f, color = Home.Muted),
-                        modifier = Modifier.clickable { onManaging(if (managing == null) emptySet() else null) }.padding(8.dp),
+                        style = ink(13.5f, FontWeight.SemiBold, if (managing != null) Palette.Accent else Palette.TextSecondary),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { onManaging(if (managing == null) emptySet() else null) }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
                     )
                 }
             }
             when {
-                shown == null -> Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = Palette.Accent, modifier = Modifier.size(28.dp), strokeWidth = 2.dp)
+                shown == null -> Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = Palette.Accent, modifier = Modifier.size(28.dp), strokeWidth = 2.5.dp)
                 }
-                shown.isEmpty() -> Box(Modifier.fillMaxWidth().padding(top = 96.dp), contentAlignment = Alignment.Center) {
-                    Text(if (searching && query.isNotBlank()) "No se encontraron proyectos" else "Aún no hay proyectos", style = ink(14f, color = Home.Muted))
-                }
-                else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp)) {
+                shown.isEmpty() -> EmptyStateBox(
+                    icon = if (searching && query.isNotBlank()) LucideIcons.Search else LucideIcons.Film,
+                    title = if (searching && query.isNotBlank()) "Sin resultados" else "Aún no hay proyectos",
+                    caption = if (searching && query.isNotBlank()) "No se encontraron proyectos que coincidan con tu búsqueda."
+                    else "Pulsa «Crear» para comenzar tu próximo vídeo o foto.",
+                )
+                else -> LazyColumn(
+                    Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 92.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     items(shown, key = { it.path }) { p ->
                         ProjectRow(
                             p,
@@ -1509,24 +1718,56 @@ private fun ProjectsTab(
             }
         }
         if (managing == null && !showingTrash) {
+            val fabSource = remember { MutableInteractionSource() }
             Row(
                 Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = 14.dp, bottom = 14.dp)
+                    .padding(end = 16.dp, bottom = 16.dp)
                     .height(48.dp)
-                    .clip(RoundedCornerShape(24.dp))
+                    .pressScale(fabSource, 0.94f)
+                    .clip(RoundedCornerShape(Radii.Pill))
                     .background(Palette.Accent)
-                    .clickable(onClick = onCreate)
+                    .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(Radii.Pill))
+                    .clickable(interactionSource = fabSource, indication = null, onClick = onCreate)
                     .padding(start = 14.dp, end = 18.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(20.dp).clip(RoundedCornerShape(5.dp)).background(Color.White), contentAlignment = Alignment.Center) {
-                    Glyph(LucideIcons.Plus, Palette.Accent, size = 16.dp)
+                Box(
+                    Modifier.size(22.dp).clip(CircleShape).background(Palette.OnAccent),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Glyph(LucideIcons.Plus, Palette.Accent, size = 15.dp)
                 }
                 Spacer(Modifier.width(8.dp))
-                Text("Crear", style = ink(17f, FontWeight.Medium, Color.White))
+                Text("Crear", style = ink(15.5f, FontWeight.Bold, Palette.OnAccent))
             }
         }
+    }
+}
+
+@Composable
+private fun EmptyStateBox(icon: ImageVector, title: String, caption: String) {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 72.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier
+                .size(64.dp)
+                .clip(CircleShape)
+                .background(Palette.SurfaceCard)
+                .border(0.75.dp, Palette.HairlineSubtle, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Glyph(icon, Palette.TextSecondary, size = 26.dp)
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(title, style = ink(16f, FontWeight.SemiBold, Color.White))
+        Spacer(Modifier.height(5.dp))
+        Text(
+            caption,
+            style = ink(13f, color = Palette.TextSecondary).copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center),
+        )
     }
 }
 
@@ -1536,49 +1777,105 @@ private fun isPhoto(p: ProjectSummary) = java.io.File(p.path, io.github.artcraft
 @Composable
 private fun ProjectRow(p: ProjectSummary, ticked: Boolean?, onOpen: () -> Unit, onMenu: () -> Unit) {
     val cover = rememberCover(p)
+    val photo = isPhoto(p)
+    val cardShape = RoundedCornerShape(Radii.Card)
+    val source = remember(p.path) { MutableInteractionSource() }
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(horizontal = 12.dp, vertical = 8.dp),
+        Modifier
+            .fillMaxWidth()
+            .pressScale(source, 0.985f)
+            .clip(cardShape)
+            .background(if (ticked == true) Palette.AccentSoft else Palette.SurfaceCard)
+            .border(
+                if (ticked == true) 1.dp else 0.75.dp,
+                if (ticked == true) Palette.Accent.copy(alpha = 0.55f) else Palette.HairlineSubtle,
+                cardShape,
+            )
+            .clickable(interactionSource = source, indication = null, onClick = onOpen)
+            .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(74.dp).clip(RoundedCornerShape(6.dp)).background(Home.Tile), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .size(72.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(Palette.Card)
+                .border(0.75.dp, Palette.HairlineSubtle, RoundedCornerShape(10.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
             if (cover != null) {
                 Image(cover.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             } else {
-                Glyph(LucideIcons.Film, Home.Muted, size = 24.dp)
+                Glyph(if (photo) LucideIcons.Image else LucideIcons.Film, Palette.TextSecondary, size = 24.dp)
+            }
+            // Small media-type badge on bottom-left of cover
+            Box(
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(4.dp)
+                    .size(18.dp)
+                    .clip(RoundedCornerShape(5.dp))
+                    .background(Color(0xB3000000)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Glyph(if (photo) LucideIcons.Image else LucideIcons.Scissors, Color.White, size = 10.dp)
             }
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(13.dp))
         Column(Modifier.weight(1f)) {
-            Text(p.name.ifBlank { "Sin título" }, style = ink(15f, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                p.name.ifBlank { "Sin título" },
+                style = ink(15f, FontWeight.SemiBold, Color.White),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             Spacer(Modifier.height(4.dp))
-            Text(stamp(p.modifiedMs), style = ink(13f, color = Home.Muted))
-            Spacer(Modifier.height(4.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // a photo project shows a picture and its size alone, as the reference lists them
-                val photo = isPhoto(p)
-                Glyph(if (photo) LucideIcons.Image else LucideIcons.Scissors, Home.Muted, size = 12.dp)
-                Spacer(Modifier.width(4.dp))
-                Text(size(p.sizeBytes), style = ink(13f, color = Home.Muted))
-                if (!photo) {
-                    Box(Modifier.padding(horizontal = 6.dp).size(1.dp, 10.dp).background(Home.Ring))
-                    Text(clock(p.durationUs), style = ink(13f, color = Home.Muted))
+            Text(stamp(p.modifiedMs), style = ink(12f, color = Palette.TextSecondary))
+            Spacer(Modifier.height(6.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    size(p.sizeBytes),
+                    style = ink(11f, FontWeight.Medium, Palette.TextSecondary),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(Palette.Card)
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+                if (!photo && p.durationUs > 0L) {
+                    Text(
+                        clock(p.durationUs),
+                        style = ink(11f, FontWeight.Medium, Palette.Accent),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(Palette.AccentSoft)
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
                 }
             }
         }
         if (ticked == null) {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable(onClick = onMenu), contentAlignment = Alignment.Center) {
-                Glyph(LucideIcons.Ellipsis, Home.Muted, size = 20.dp, description = "Más")
+            Box(
+                Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(Palette.Card.copy(alpha = 0.7f))
+                    .clickable(onClick = onMenu),
+                contentAlignment = Alignment.Center,
+            ) {
+                Glyph(LucideIcons.Ellipsis, Palette.TextSecondary, size = 18.dp, description = "Más")
             }
         } else {
             Box(
-                Modifier.size(24.dp).clip(RoundedCornerShape(12.dp))
+                Modifier
+                    .size(24.dp)
+                    .clip(CircleShape)
                     .background(if (ticked) Palette.Accent else Color.Transparent)
-                    .then(if (ticked) Modifier else Modifier.border(1.5.dp, Home.Ring, RoundedCornerShape(12.dp))),
+                    .then(if (ticked) Modifier else Modifier.border(1.5.dp, Palette.TextTertiary, CircleShape)),
                 contentAlignment = Alignment.Center,
             ) {
-                if (ticked) Glyph(LucideIcons.Check, Color.White, size = 16.dp)
+                if (ticked) Glyph(LucideIcons.Check, Palette.OnAccent, size = 15.dp)
             }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(6.dp))
         }
     }
 }
@@ -1598,15 +1895,24 @@ private fun size(bytes: Long): String = when {
 /** In Select, in place of the tab bar: all or none, and delete the ticked. */
 @Composable
 private fun SelectBar(all: Boolean, count: Int, onAll: () -> Unit, onDelete: () -> Unit) {
-    Column(Modifier.fillMaxWidth().background(Home.Background).navigationBarsPadding()) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Home.Hairline))
-        Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (all) "Deseleccionar todo" else "Seleccionar todo", style = ink(15f), modifier = Modifier.clickable(onClick = onAll).padding(8.dp))
+    Column(Modifier.fillMaxWidth().background(Palette.SurfaceDark).navigationBarsPadding()) {
+        Box(Modifier.fillMaxWidth().height(0.75.dp).background(Palette.HairlineSubtle))
+        Row(
+            Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SecondaryButton(
+                label = if (all) "Deseleccionar" else "Seleccionar todo",
+                modifier = Modifier.height(40.dp),
+                onClick = onAll,
+            )
             Spacer(Modifier.weight(1f))
-            Text(
-                "Eliminar ($count)",
-                style = ink(15f, FontWeight.SemiBold, if (count == 0) Home.Muted else Palette.Danger),
-                modifier = Modifier.clickable(enabled = count > 0, onClick = onDelete).padding(8.dp),
+            PrimaryButton(
+                label = "Eliminar ($count)",
+                enabled = count > 0,
+                destructive = true,
+                modifier = Modifier.height(40.dp),
+                onClick = onDelete,
             )
         }
     }
@@ -1704,7 +2010,7 @@ private fun BottomBar(tab: Int, latest: ProjectSummary?, onTab: (Int) -> Unit) {
 
 // ── Ajustes ──
 
-/** Real local settings, storage tools, and app information for NexCut. */
+/** Categorized local settings, storage tools, and app information for NexCut. */
 @Composable
 private fun MeTab(
     projects: List<ProjectSummary>,
@@ -1726,57 +2032,131 @@ private fun MeTab(
     val projectsBytes = remember(projects) { projects.sumOf { it.sizeBytes } }
     val trashBytes = remember(trash) { trash.sumOf { it.sizeBytes } }
     LaunchedEffect(Unit) { cache = withContext(Threads.commands) { cacheSize(context) } }
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Ajustes", style = ink(22f, FontWeight.Bold))
-        }
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-            // Compact storage summary card with real local project/trash/cache data
+    Box(Modifier.fillMaxSize().background(Home.Background), contentAlignment = Alignment.TopCenter) {
+        Column(Modifier.fillMaxSize().widthIn(max = 640.dp).statusBarsPadding()) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Home.Tile)
-                    .padding(vertical = 14.dp, horizontal = 12.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
+                Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                SummaryStat("${projects.size}", "Proyectos\n${size(projectsBytes)}")
-                Box(Modifier.size(1.dp, 34.dp).background(Home.Hairline).align(Alignment.CenterVertically))
-                SummaryStat("${trash.size}", "Papelera\n${size(trashBytes)}")
-                Box(Modifier.size(1.dp, 34.dp).background(Home.Hairline).align(Alignment.CenterVertically))
-                SummaryStat(cache?.let(::size) ?: "—", "Caché\ntemporal")
+                Text("Ajustes", style = ink(22f, FontWeight.Bold, Color.White))
+                Spacer(Modifier.width(7.dp))
+                SparkleStar(color = Palette.Accent, pulse = 0.85f, modifier = Modifier.size(12.dp))
             }
-            SectionHeader("Editor")
-            ToggleSettingRow(
-                label = "Enlace de elementos",
-                description = "Los textos, audios y capas siguen al clip principal al moverlo",
-                checked = linkageOn,
-                onToggle = {
-                    val next = !linkageOn
-                    linkageOn = next
-                    prefs.edit().putBoolean("linkage", next).apply()
-                    runCatching { io.github.artcraftandroid.capcraft.core.setLinkage(next) }
-                    onCleared(if (next) "Enlace activado" else "Enlace desactivado")
-                },
-            )
-            SectionHeader("Almacenamiento")
-            SettingRow("Limpiar caché", cache?.let(::size) ?: "") { clearing = true }
-            SettingRow(
-                label = "Ver papelera",
-                value = if (trash.isEmpty()) "Vacía" else "${trash.size} elemento${if (trash.size == 1) "" else "s"}",
-                onClick = onOpenTrash,
-            )
-            if (trash.isNotEmpty()) {
-                SettingRow("Vaciar papelera", size(trashBytes)) { emptyingTrash = true }
-            }
-            SectionHeader("Información")
-            SettingRow("Repositorio en GitHub", null) {
-                runCatching {
-                    context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(SOURCE_URL)))
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 28.dp),
+            ) {
+                // Storage summary card with crisp icon badges
+                val cardShape = RoundedCornerShape(Radii.Card)
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp, bottom = 6.dp)
+                        .clip(cardShape)
+                        .background(Palette.SurfaceCard)
+                        .border(0.75.dp, Palette.HairlineSubtle, cardShape)
+                        .padding(vertical = 16.dp, horizontal = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                ) {
+                    SummaryStat(LucideIcons.Folder, Palette.Accent, "${projects.size}", "Proyectos · ${size(projectsBytes)}")
+                    Box(Modifier.size(0.75.dp, 46.dp).background(Palette.HairlineSubtle).align(Alignment.CenterVertically))
+                    SummaryStat(LucideIcons.Trash2, Palette.Ruby, "${trash.size}", "Papelera · ${size(trashBytes)}")
+                    Box(Modifier.size(0.75.dp, 46.dp).background(Palette.HairlineSubtle).align(Alignment.CenterVertically))
+                    SummaryStat(LucideIcons.Sparkles, Palette.Gold, cache?.let(::size) ?: "—", "Caché temporal")
+                }
+
+                SectionHeader("Editor")
+                SettingsCard {
+                    ToggleSettingRow(
+                        icon = LucideIcons.Link2,
+                        label = "Enlace de elementos",
+                        description = "Los textos, audios y capas siguen al clip principal al moverlo",
+                        checked = linkageOn,
+                        showDivider = false,
+                        onToggle = {
+                            val next = !linkageOn
+                            linkageOn = next
+                            prefs.edit().putBoolean("linkage", next).apply()
+                            runCatching { io.github.artcraftandroid.capcraft.core.setLinkage(next) }
+                            onCleared(if (next) "Enlace activado" else "Enlace desactivado")
+                        },
+                    )
+                }
+
+                SectionHeader("Almacenamiento")
+                SettingsCard {
+                    SettingRow(
+                        icon = LucideIcons.Trash2,
+                        label = "Limpiar caché",
+                        description = "Libera miniaturas y ondas temporales sin tocar tus proyectos",
+                        value = cache?.let(::size) ?: "—",
+                        showDivider = true,
+                    ) { clearing = true }
+                    SettingRow(
+                        icon = LucideIcons.RotateCcw,
+                        label = "Ver papelera",
+                        description = "Proyectos eliminados durante los últimos 30 días",
+                        value = if (trash.isEmpty()) "Vacía" else "${trash.size}",
+                        showDivider = trash.isNotEmpty(),
+                        onClick = onOpenTrash,
+                    )
+                    if (trash.isNotEmpty()) {
+                        SettingRow(
+                            icon = LucideIcons.Trash2,
+                            iconTint = Palette.Danger,
+                            label = "Vaciar papelera",
+                            description = "Elimina definitivamente todos los elementos de la papelera",
+                            value = size(trashBytes),
+                            destructive = true,
+                            showDivider = false,
+                        ) { emptyingTrash = true }
+                    }
+                }
+
+                SectionHeader("Información")
+                SettingsCard {
+                    SettingRow(
+                        icon = LucideIcons.ExternalLink,
+                        label = "Repositorio en GitHub",
+                        description = "github.com/vexaryxy/NexCut_Apk",
+                        value = null,
+                        showDivider = true,
+                    ) {
+                        runCatching {
+                            context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(SOURCE_URL)))
+                        }
+                    }
+                    SettingRow(
+                        icon = LucideIcons.FileText,
+                        label = "Licencia",
+                        description = "NEXCUT Software License v1.0",
+                        value = null,
+                        showDivider = true,
+                        onClick = onLicences,
+                    )
+                    SettingRow(
+                        icon = LucideIcons.Info,
+                        label = "Acerca de NexCut",
+                        description = "Creado por Veyrion",
+                        value = null,
+                        showDivider = true,
+                        onClick = onAbout,
+                    )
+                    SettingRow(
+                        icon = LucideIcons.Sparkles,
+                        iconTint = Palette.Gold,
+                        label = "Versión",
+                        description = "Compilación oficial actual",
+                        value = version,
+                        valuePill = true,
+                        showDivider = false,
+                        onClick = null,
+                    )
                 }
             }
-            SettingRow("Licencia", null, onLicences)
-            SettingRow("Acerca de NexCut", null, onAbout)
-            SettingRow("Versión", version, null)
         }
     }
     if (clearing) {
@@ -1797,6 +2177,7 @@ private fun MeTab(
         HomeConfirm(
             text = "¿Vaciar la papelera definitivamente? Se eliminarán ${trash.size} proyecto${if (trash.size == 1) "" else "s"} y no se podrá deshacer.",
             confirm = "Vaciar",
+            destructive = true,
             onDismiss = { emptyingTrash = false },
         ) {
             emptyingTrash = false
@@ -1810,49 +2191,104 @@ private fun MeTab(
 }
 
 @Composable
+private fun SettingsCard(content: @Composable () -> Unit) {
+    val shape = RoundedCornerShape(Radii.Card)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Palette.SurfaceCard)
+            .border(0.75.dp, Palette.HairlineSubtle, shape),
+    ) { content() }
+}
+
+@Composable
 private fun SectionHeader(title: String) {
     Text(
         title.uppercase(Locale.getDefault()),
-        style = ink(12f, FontWeight.SemiBold, Home.Muted).copy(letterSpacing = 0.6.sp),
-        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 4.dp),
+        style = ink(11.5f, FontWeight.SemiBold, Palette.TextSecondary).copy(letterSpacing = 0.8.sp),
+        modifier = Modifier.padding(start = 4.dp, top = 18.dp, bottom = 8.dp),
     )
 }
 
 @Composable
-private fun SummaryStat(value: String, caption: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, style = ink(17f, FontWeight.Bold), maxLines = 1)
-        Spacer(Modifier.height(2.dp))
+private fun SummaryStat(icon: ImageVector, tint: Color, value: String, caption: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.widthIn(min = 84.dp)) {
+        Box(
+            Modifier
+                .size(30.dp)
+                .clip(CircleShape)
+                .background(tint.copy(alpha = 0.14f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Glyph(icon, tint, size = 15.dp)
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(value, style = ink(16.5f, FontWeight.Bold, Color.White), maxLines = 1)
+        Spacer(Modifier.height(1.dp))
         Text(
             caption,
-            style = ink(11.5f, color = Home.Muted).copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center),
-            maxLines = 2,
+            style = ink(10.5f, color = Palette.TextSecondary).copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
 
 @Composable
-private fun ToggleSettingRow(label: String, description: String, checked: Boolean, onToggle: () -> Unit) {
+private fun ToggleSettingRow(
+    icon: ImageVector,
+    label: String,
+    description: String,
+    checked: Boolean,
+    showDivider: Boolean,
+    onToggle: () -> Unit,
+) {
+    val knobOffset by animateDpAsState(
+        targetValue = if (checked) 20.dp else 0.dp,
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = 560f),
+        label = "toggle_knob",
+    )
     Column(Modifier.fillMaxWidth().clickable(onClick = onToggle)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                Text(label, style = ink(16f))
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Palette.AccentSoft),
+                contentAlignment = Alignment.Center,
+            ) {
+                Glyph(icon, Palette.Accent, size = 18.dp)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                Text(label, style = ink(14.5f, FontWeight.SemiBold, Color.White))
                 Spacer(Modifier.height(2.dp))
-                Text(description, style = ink(12.5f, color = Home.Muted))
+                Text(description, style = ink(12f, color = Palette.TextSecondary))
             }
             Box(
-                Modifier.size(46.dp, 26.dp).clip(RoundedCornerShape(13.dp))
-                    .background(if (checked) Palette.Accent else Home.Ring)
+                Modifier
+                    .size(48.dp, 28.dp)
+                    .clip(RoundedCornerShape(Radii.Pill))
+                    .background(if (checked) Palette.Accent else Palette.CardPressed)
+                    .border(0.75.dp, if (checked) Palette.Accent else Palette.HairlineStrong, RoundedCornerShape(Radii.Pill))
                     .padding(3.dp),
             ) {
                 Box(
-                    Modifier.size(20.dp).align(if (checked) Alignment.CenterEnd else Alignment.CenterStart)
-                        .clip(androidx.compose.foundation.shape.CircleShape)
-                        .background(Color.White),
+                    Modifier
+                        .padding(start = knobOffset)
+                        .size(22.dp)
+                        .clip(CircleShape)
+                        .background(if (checked) Palette.OnAccent else Color.White),
                 )
             }
         }
-        Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(1.dp).background(Home.Hairline))
+        if (showDivider) {
+            Box(Modifier.fillMaxWidth().padding(start = 62.dp, end = 14.dp).height(0.75.dp).background(Palette.HairlineSubtle))
+        }
     }
 }
 
@@ -1862,31 +2298,104 @@ private fun appVersion(context: android.content.Context): String {
     return if (raw.startsWith("v", ignoreCase = true)) raw else "v$raw"
 }
 
-/** One settings row: the label, then a value or (when it opens something) a chevron. */
+/** One categorized settings row with leading icon badge, description, value/pill, or chevron. */
 @Composable
-private fun SettingRow(label: String, value: String?, onClick: (() -> Unit)?) {
+private fun SettingRow(
+    icon: ImageVector,
+    label: String,
+    description: String? = null,
+    value: String? = null,
+    iconTint: Color = Palette.Text,
+    destructive: Boolean = false,
+    valuePill: Boolean = false,
+    showDivider: Boolean = true,
+    onClick: (() -> Unit)?,
+) {
     Column(Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)) {
-        Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(label, style = ink(16f), modifier = Modifier.weight(1f))
-            if (!value.isNullOrEmpty()) Text(value, style = ink(14.5f, color = Home.Muted))
-            if (onClick != null && value == null) Glyph(LucideIcons.ChevronRight, Home.Muted, size = 20.dp)
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (destructive) Palette.DangerSoft else Palette.Card),
+                contentAlignment = Alignment.Center,
+            ) {
+                Glyph(icon, iconTint, size = 18.dp)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                Text(
+                    label,
+                    style = ink(14.5f, FontWeight.SemiBold, if (destructive) Palette.Danger else Color.White),
+                )
+                if (!description.isNullOrEmpty()) {
+                    Spacer(Modifier.height(1.dp))
+                    Text(description, style = ink(11.5f, color = Palette.TextSecondary), maxLines = 2)
+                }
+            }
+            if (!value.isNullOrEmpty()) {
+                Text(
+                    value,
+                    style = ink(
+                        if (valuePill) 12f else 13f,
+                        if (valuePill) FontWeight.SemiBold else FontWeight.Medium,
+                        if (valuePill) Palette.Accent else Palette.TextSecondary,
+                    ),
+                    modifier = if (valuePill) {
+                        Modifier
+                            .clip(RoundedCornerShape(Radii.Chip))
+                            .background(Palette.AccentSoft)
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                    } else Modifier,
+                )
+            }
+            if (onClick != null && value == null) {
+                Glyph(LucideIcons.ChevronRight, Palette.TextTertiary, size = 18.dp)
+            }
         }
-        Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(1.dp).background(Home.Hairline))
+        if (showDivider) {
+            Box(Modifier.fillMaxWidth().padding(start = 62.dp, end = 14.dp).height(0.75.dp).background(Palette.HairlineSubtle))
+        }
     }
 }
 
-/** A page over the tabs, with a back chevron and a title. */
+/** A responsive page over the tabs, with a circular back button and unified header. */
 @Composable
 private fun Page(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {
     androidx.activity.compose.BackHandler(onBack = onBack)
     Column(Modifier.fillMaxSize().background(Home.Background).statusBarsPadding().navigationBarsPadding()) {
-        Box(Modifier.fillMaxWidth().height(50.dp), contentAlignment = Alignment.Center) {
-            Text(title, style = ink(17f, FontWeight.SemiBold))
-            Box(Modifier.align(Alignment.CenterStart).padding(start = 4.dp).size(44.dp).clickable(onClick = onBack), contentAlignment = Alignment.Center) {
-                Glyph(LucideIcons.ChevronLeft, Home.Ink, size = 24.dp, description = "Atrás")
+        Row(
+            Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val backSource = remember { MutableInteractionSource() }
+            Box(
+                Modifier
+                    .size(38.dp)
+                    .pressScale(backSource, 0.92f)
+                    .clip(CircleShape)
+                    .background(Palette.SurfaceCard)
+                    .border(0.75.dp, Palette.HairlineSubtle, CircleShape)
+                    .clickable(interactionSource = backSource, indication = null, onClick = onBack),
+                contentAlignment = Alignment.Center,
+            ) {
+                Glyph(LucideIcons.ChevronLeft, Color.White, size = 20.dp, description = "Atrás")
             }
+            Text(
+                title,
+                style = ink(17f, FontWeight.SemiBold, Color.White),
+                modifier = Modifier.weight(1f),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+            Spacer(Modifier.width(38.dp))
         }
-        content()
+        Box(Modifier.fillMaxWidth().height(0.75.dp).background(Palette.HairlineSubtle))
+        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.TopCenter) {
+            Box(Modifier.fillMaxSize().widthIn(max = 640.dp)) { content() }
+        }
     }
 }
 
@@ -1900,40 +2409,78 @@ private fun AboutScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val version = remember { appVersion(context) }
     Page("Acerca de NexCut", onBack) {
-        Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Spacer(Modifier.height(24.dp))
-            Text("NexCut", style = ink(26f, FontWeight.Bold))
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(Modifier.padding(top = 8.dp)) {
+                Box(
+                    Modifier
+                        .size(84.dp)
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(Palette.Black)
+                        .border(1.dp, Palette.HairlineStrong, RoundedCornerShape(22.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        painter = androidx.compose.ui.res.painterResource(R.drawable.ic_launcher_foreground),
+                        contentDescription = "NexCut",
+                        modifier = Modifier.size(74.dp),
+                    )
+                }
+                SantaHatMark(
+                    modifier = Modifier.align(Alignment.TopEnd).size(28.dp, 22.dp),
+                    tilt = 22f,
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+            Text("NexCut", style = ink(26f, FontWeight.ExtraBold, Color.White).copy(letterSpacing = (-0.4).sp))
             Spacer(Modifier.height(6.dp))
-            Text("Versión $version", style = ink(13f, color = Home.Muted))
-            Spacer(Modifier.height(28.dp))
+            Text(
+                version,
+                style = ink(12.5f, FontWeight.SemiBold, Palette.Accent),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(Radii.Pill))
+                    .background(Palette.AccentSoft)
+                    .border(0.75.dp, Palette.Accent.copy(alpha = 0.4f), RoundedCornerShape(Radii.Pill))
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
+            )
+            Spacer(Modifier.height(20.dp))
             Text(
                 "Editor de vídeo y foto que guarda y procesa tus proyectos directamente en tu teléfono, creado bajo la identidad de Veyrion.",
-                style = ink(13f, color = Home.Muted).copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center),
+                style = ink(13.5f, color = Palette.TextSecondary).copy(
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    lineHeight = 20.sp,
+                ),
             )
             Spacer(Modifier.height(24.dp))
-            Text("Creador", style = ink(13f, color = Home.Muted))
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "Veyrion (${OWNER_URL.removePrefix("https://")})",
-                style = ink(14f, FontWeight.SemiBold).copy(textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline),
-                modifier = Modifier.clickable {
+            SettingsCard {
+                SettingRow(
+                    icon = LucideIcons.Sparkles,
+                    iconTint = Palette.Gold,
+                    label = "Creador · Veyrion",
+                    description = OWNER_URL.removePrefix("https://"),
+                    showDivider = true,
+                ) {
                     runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(OWNER_URL))) }
-                }.padding(8.dp),
-            )
-            Spacer(Modifier.height(16.dp))
-            Text("Descargas del APK", style = ink(13f, color = Home.Muted))
-            Spacer(Modifier.height(4.dp))
-            Text(
-                SOURCE_URL.removePrefix("https://"),
-                style = ink(14f, FontWeight.SemiBold).copy(textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline),
-                modifier = Modifier.clickable {
+                }
+                SettingRow(
+                    icon = LucideIcons.ExternalLink,
+                    iconTint = Palette.Accent,
+                    label = "Descargas del APK",
+                    description = SOURCE_URL.removePrefix("https://"),
+                    showDivider = false,
+                ) {
                     runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(SOURCE_URL))) }
-                }.padding(8.dp),
-            )
-            Spacer(Modifier.height(24.dp))
+                }
+            }
+            Spacer(Modifier.height(28.dp))
             Text(
                 "Copyright © 2026 VEYRION. All rights reserved.",
-                style = ink(12f, color = Home.Muted).copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center),
+                style = ink(12f, color = Palette.TextTertiary).copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center),
             )
         }
     }
@@ -1963,16 +2510,32 @@ private fun clearCaches(context: android.content.Context): Long {
     return freed
 }
 
-/** The app's license screen. */
+/** The app's license screen inside a sleek readable dark card. */
 @Composable
 private fun LicencesScreen(onBack: () -> Unit) {
     Page("Licencia", onBack = onBack) {
-        androidx.compose.foundation.text.selection.SelectionContainer {
-            Text(
-                NEXCUT_LICENSE,
-                style = ink(13.5f).copy(lineHeight = 20.sp),
-                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
-            )
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 18.dp),
+        ) {
+            val shape = RoundedCornerShape(Radii.Card)
+            androidx.compose.foundation.text.selection.SelectionContainer {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(shape)
+                        .background(Palette.SurfaceCard)
+                        .border(0.75.dp, Palette.HairlineSubtle, shape)
+                        .padding(18.dp),
+                ) {
+                    Text(
+                        NEXCUT_LICENSE,
+                        style = ink(13.2f, color = Color(0xFFE2E6EE)).copy(lineHeight = 20.sp),
+                    )
+                }
+            }
         }
     }
 }
@@ -2015,20 +2578,38 @@ Copyright © 2026 VEYRION. All rights reserved."""
 
 // ── Sheets and dialogs ──
 
-/** A dimmed backdrop that closes what sits on it when tapped. */
+/** A dimmed animated backdrop that closes what sits on it when tapped. */
 @Composable
 private fun Scrim(onDismiss: () -> Unit, alignment: Alignment, content: @Composable () -> Unit) {
     androidx.activity.compose.BackHandler(onBack = onDismiss)
+    val shown = remember { MutableTransitionState(false).apply { targetState = true } }
     Box(
-        Modifier.fillMaxSize().background(Color(0x66000000)).clickable(
-            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-            indication = null,
-            onClick = onDismiss,
-        ),
+        Modifier
+            .fillMaxSize()
+            .background(Color(0xA6000000))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onDismiss,
+            ),
         contentAlignment = alignment,
     ) {
-        Box(Modifier.clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {}) {
-            content()
+        AnimatedVisibility(
+            visibleState = shown,
+            enter = if (alignment == Alignment.Center) {
+                fadeIn(tween(180)) + scaleIn(tween(220, easing = FastOutSlowInEasing), initialScale = 0.93f)
+            } else {
+                slideInVertically(tween(240, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(180))
+            },
+            exit = if (alignment == Alignment.Center) {
+                fadeOut(tween(120)) + scaleOut(tween(120), targetScale = 0.95f)
+            } else {
+                slideOutVertically(tween(180)) { it } + fadeOut(tween(140))
+            },
+        ) {
+            Box(Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}) {
+                content()
+            }
         }
     }
 }
@@ -2045,140 +2626,239 @@ private fun ago(ms: Long): String {
     }
 }
 
-/** A trashed project's menu: put it back, or delete it for good. */
+/** A trashed project's menu: restore it, or delete it permanently. */
 @Composable
 private fun TrashSheet(p: ProjectSummary, onDismiss: () -> Unit, onRestore: () -> Unit, onDelete: () -> Unit) {
     val cover = rememberCover(p)
+    val sheetShape = RoundedCornerShape(topStart = Radii.Sheet, topEnd = Radii.Sheet)
     Scrim(onDismiss, Alignment.BottomCenter) {
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)).background(Home.Sheet)
-                .navigationBarsPadding().padding(bottom = 12.dp),
+            Modifier
+                .fillMaxWidth()
+                .widthIn(max = 560.dp)
+                .clip(sheetShape)
+                .background(Palette.SurfaceElevated)
+                .border(0.75.dp, Palette.HairlineSubtle, sheetShape)
+                .navigationBarsPadding()
+                .padding(bottom = 14.dp),
         ) {
-            Box(Modifier.align(Alignment.CenterHorizontally).padding(vertical = 8.dp).size(36.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(Home.Grabber))
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(46.dp).clip(RoundedCornerShape(6.dp)).background(Home.Tile)) {
-                    cover?.let { Image(it.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+            Box(
+                Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp, bottom = 8.dp).size(38.dp, 4.dp)
+                    .clip(CircleShape).background(Color.White.copy(alpha = 0.22f)),
+            )
+            Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background(Palette.Card)
+                        .border(0.75.dp, Palette.HairlineSubtle, RoundedCornerShape(10.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (cover != null) {
+                        Image(cover.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    } else {
+                        Glyph(LucideIcons.Film, Palette.TextSecondary, size = 20.dp)
+                    }
                 }
                 Spacer(Modifier.width(12.dp))
-                Column {
-                    Text(p.name.ifBlank { "Sin título" }, style = ink(15f, FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Column(Modifier.weight(1f)) {
+                    Text(p.name.ifBlank { "Sin título" }, style = ink(15.5f, FontWeight.SemiBold, Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.height(2.dp))
-                    Text(size(p.sizeBytes), style = ink(12f, color = Home.Muted))
+                    Text(size(p.sizeBytes), style = ink(12f, color = Palette.TextSecondary))
                 }
             }
-            Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp).height(1.dp).background(Home.Hairline))
+            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).height(0.75.dp).background(Palette.HairlineSubtle))
             SheetRow(LucideIcons.RotateCcw, "Restaurar", onRestore)
-            SheetRow(LucideIcons.Trash2, "Eliminar definitivamente", onDelete)
+            SheetRow(LucideIcons.Trash2, "Eliminar definitivamente", onDelete, destructive = true)
         }
     }
 }
 
-/** A project's menu: its cover and name at the top, then one row an action. */
+/** A project's menu: its cover and name at the top, then one card-row per action. */
 @Composable
 private fun ProjectSheet(p: ProjectSummary, onDismiss: () -> Unit, onRename: () -> Unit, onDuplicate: () -> Unit, onDelete: () -> Unit) {
     val cover = rememberCover(p)
+    val sheetShape = RoundedCornerShape(topStart = Radii.Sheet, topEnd = Radii.Sheet)
     Scrim(onDismiss, Alignment.BottomCenter) {
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)).background(Home.Sheet)
-                .navigationBarsPadding().padding(bottom = 12.dp),
+            Modifier
+                .fillMaxWidth()
+                .widthIn(max = 560.dp)
+                .clip(sheetShape)
+                .background(Palette.SurfaceElevated)
+                .border(0.75.dp, Palette.HairlineSubtle, sheetShape)
+                .navigationBarsPadding()
+                .padding(bottom = 14.dp),
         ) {
-            Box(Modifier.align(Alignment.CenterHorizontally).padding(vertical = 8.dp).size(36.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(Home.Grabber))
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(46.dp).clip(RoundedCornerShape(6.dp)).background(Home.Tile)) {
-                    cover?.let { Image(it.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+            Box(
+                Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp, bottom = 8.dp).size(38.dp, 4.dp)
+                    .clip(CircleShape).background(Color.White.copy(alpha = 0.22f)),
+            )
+            Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background(Palette.Card)
+                        .border(0.75.dp, Palette.HairlineSubtle, RoundedCornerShape(10.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (cover != null) {
+                        Image(cover.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    } else {
+                        Glyph(LucideIcons.Film, Palette.TextSecondary, size = 20.dp)
+                    }
                 }
                 Spacer(Modifier.width(12.dp))
-                Column {
-                    Text(p.name.ifBlank { "Sin título" }, style = ink(15f, FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Column(Modifier.weight(1f)) {
+                    Text(p.name.ifBlank { "Sin título" }, style = ink(15.5f, FontWeight.SemiBold, Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.height(2.dp))
-                    Text("${size(p.sizeBytes)} · Actualizado ${ago(p.modifiedMs)}", style = ink(12f, color = Home.Muted))
+                    Text("${size(p.sizeBytes)} · Actualizado ${ago(p.modifiedMs)}", style = ink(12f, color = Palette.TextSecondary))
                 }
             }
-            Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp).height(1.dp).background(Home.Hairline))
+            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).height(0.75.dp).background(Palette.HairlineSubtle))
             SheetRow(LucideIcons.Pencil, "Renombrar", onRename)
             SheetRow(LucideIcons.Copy, "Duplicar", onDuplicate)
-            SheetRow(LucideIcons.Trash2, "Eliminar", onDelete)
+            SheetRow(LucideIcons.Trash2, "Eliminar", onDelete, destructive = true)
         }
     }
 }
 
 @Composable
-private fun SheetRow(icon: ImageVector, label: String, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().height(54.dp).clickable(onClick = onClick).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Glyph(icon, Home.Ink, size = 22.dp)
-        Spacer(Modifier.width(14.dp))
-        Text(label, style = ink(16f))
+private fun SheetRow(icon: ImageVector, label: String, onClick: () -> Unit, destructive: Boolean = false) {
+    val source = remember(label) { MutableInteractionSource() }
+    val rowShape = RoundedCornerShape(Radii.Button)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 2.dp)
+            .pressScale(source, 0.985f)
+            .clip(rowShape)
+            .background(if (destructive) Palette.DangerSoft else Color.Transparent)
+            .clickable(interactionSource = source, indication = null, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(34.dp)
+                .clip(RoundedCornerShape(9.dp))
+                .background(if (destructive) Palette.Danger.copy(alpha = 0.16f) else Palette.Card),
+            contentAlignment = Alignment.Center,
+        ) {
+            Glyph(icon, if (destructive) Palette.Danger else Color.White, size = 18.dp)
+        }
+        Spacer(Modifier.width(12.dp))
+        Text(label, style = ink(15f, FontWeight.Medium, if (destructive) Palette.Danger else Color.White))
     }
 }
 
-/** Renaming, in a sheet over the keyboard: the name to change and a Confirm button. */
+/** Renaming, in a modern sheet over the keyboard with live character counter and Confirm button. */
 @Composable
 private fun RenameSheet(current: String, onDismiss: () -> Unit, onDone: (String) -> Unit) {
     var text by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(current, androidx.compose.ui.text.TextRange(current.length))) }
     val focus = remember { FocusRequester() }
+    val sheetShape = RoundedCornerShape(topStart = Radii.Sheet, topEnd = Radii.Sheet)
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     Scrim(onDismiss, Alignment.BottomCenter) {
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)).background(Home.Sheet)
-                .navigationBarsPadding().imePadding().padding(horizontal = 16.dp).padding(bottom = 12.dp),
+            Modifier
+                .fillMaxWidth()
+                .widthIn(max = 560.dp)
+                .clip(sheetShape)
+                .background(Palette.SurfaceElevated)
+                .border(0.75.dp, Palette.HairlineSubtle, sheetShape)
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = 18.dp)
+                .padding(top = 6.dp, bottom = 16.dp),
         ) {
-            Box(Modifier.fillMaxWidth().height(50.dp), contentAlignment = Alignment.Center) {
-                Text("Renombrar", style = ink(16f, FontWeight.Bold))
-                Box(Modifier.align(Alignment.CenterEnd).size(40.dp).clickable(onClick = onDismiss), contentAlignment = Alignment.CenterEnd) {
-                    Glyph(LucideIcons.X, Home.Ink, size = 22.dp, description = "Cerrar")
+            Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
+                Text("Renombrar proyecto", style = ink(16f, FontWeight.Bold, Color.White))
+                Box(
+                    Modifier
+                        .align(Alignment.CenterEnd)
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(Palette.Card)
+                        .clickable(onClick = onDismiss),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Glyph(LucideIcons.X, Color.White, size = 17.dp, description = "Cerrar")
                 }
             }
+            Spacer(Modifier.height(6.dp))
             Row(
-                Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(6.dp)).background(Home.Field).padding(start = 14.dp, end = 6.dp),
+                Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .clip(RoundedCornerShape(Radii.Input))
+                    .background(Palette.SurfaceCard)
+                    .border(1.dp, Palette.Accent.copy(alpha = 0.5f), RoundedCornerShape(Radii.Input))
+                    .padding(start = 14.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 BasicTextField(
                     value = text,
                     onValueChange = { text = it.copy(text = it.text.take(50)) },
                     singleLine = true,
-                    textStyle = ink(15f),
+                    textStyle = ink(15f, color = Color.White),
                     cursorBrush = SolidColor(Palette.Accent),
                     modifier = Modifier.weight(1f).focusRequester(focus),
                 )
                 if (text.text.isNotEmpty()) {
-                    Box(Modifier.size(34.dp).clickable { text = androidx.compose.ui.text.input.TextFieldValue("") }, contentAlignment = Alignment.Center) {
-                        Box(Modifier.size(18.dp).clip(RoundedCornerShape(9.dp)).background(Home.Ring), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(32.dp).clickable { text = androidx.compose.ui.text.input.TextFieldValue("") }, contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(20.dp).clip(CircleShape).background(Palette.CardPressed), contentAlignment = Alignment.Center) {
                             Glyph(LucideIcons.X, Color.White, size = 12.dp)
                         }
                     }
                 }
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "${text.text.length}/50",
+                style = ink(11.5f, color = Palette.TextTertiary),
+                modifier = Modifier.align(Alignment.End),
+            )
+            Spacer(Modifier.height(12.dp))
             val ok = text.text.isNotBlank()
-            Box(
-                Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(6.dp))
-                    .background(if (ok) Palette.Accent else Palette.Accent.copy(alpha = 0.4f))
-                    .clickable(enabled = ok) { onDone(text.text.trim()) },
-                contentAlignment = Alignment.Center,
-            ) { Text("Confirmar", style = ink(15f, FontWeight.Medium, Color.White)) }
+            PrimaryButton(
+                label = "Confirmar",
+                enabled = ok,
+                modifier = Modifier.fillMaxWidth(),
+            ) { onDone(text.text.trim()) }
         }
     }
 }
 
-/** A question in a card: Cancel, or the action. */
+/** A modern centered confirmation dialog with Cancel and confirm buttons. */
 @Composable
-private fun HomeConfirm(text: String, confirm: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+private fun HomeConfirm(
+    text: String,
+    confirm: String,
+    destructive: Boolean = false,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    val dialogShape = RoundedCornerShape(Radii.Dialog)
     Scrim(onDismiss, Alignment.Center) {
         Column(
-            Modifier.padding(horizontal = 40.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Home.Sheet).padding(20.dp),
+            Modifier
+                .padding(horizontal = 28.dp)
+                .fillMaxWidth()
+                .widthIn(max = 360.dp)
+                .clip(dialogShape)
+                .background(Palette.SurfaceElevated)
+                .border(0.75.dp, Palette.HairlineStrong, dialogShape)
+                .padding(22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(text, style = ink(16f).copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center))
-            Spacer(Modifier.height(20.dp))
+            Text(
+                text,
+                style = ink(15.5f, FontWeight.Medium, Color.White).copy(
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    lineHeight = 22.sp,
+                ),
+            )
+            Spacer(Modifier.height(22.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(
-                    Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(6.dp)).background(Home.Field).clickable(onClick = onDismiss),
-                    contentAlignment = Alignment.Center,
-                ) { Text("Cancelar", style = ink(15f, FontWeight.Medium)) }
-                Box(
-                    Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(6.dp)).background(Palette.Accent).clickable(onClick = onConfirm),
-                    contentAlignment = Alignment.Center,
-                ) { Text(confirm, style = ink(15f, FontWeight.Medium, Color.White)) }
+                SecondaryButton("Cancelar", Modifier.weight(1f), onClick = onDismiss)
+                PrimaryButton(confirm, Modifier.weight(1f), destructive = destructive, onClick = onConfirm)
             }
         }
     }

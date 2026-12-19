@@ -8,9 +8,19 @@ import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +35,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,11 +52,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -64,7 +78,11 @@ import io.github.artcraftandroid.capcraft.engine.userMessage
 import io.github.artcraftandroid.capcraft.ui.Glyph
 import io.github.artcraftandroid.capcraft.ui.LucideIcons
 import io.github.artcraftandroid.capcraft.ui.Palette
+import io.github.artcraftandroid.capcraft.ui.Radii
 import io.github.artcraftandroid.capcraft.ui.Type
+import io.github.artcraftandroid.capcraft.ui.common.PrimaryButton
+import io.github.artcraftandroid.capcraft.ui.common.SecondaryButton
+import io.github.artcraftandroid.capcraft.ui.common.pressScale
 import io.github.artcraftandroid.capcraft.ui.editor.EditorViewModel
 import io.github.artcraftandroid.capcraft.ui.editor.exportKbps
 import io.github.artcraftandroid.capcraft.ui.editor.exportResolutionOf
@@ -194,129 +212,285 @@ fun ExportScreen(vm: EditorViewModel, onClose: () -> Unit, onHome: () -> Unit) {
         onDispose { view.keepScreenOn = false }
     }
 
-    // the page takes its colour from the video, deepening to black at the foot
+    // the page takes its colour from the video, deepening to pure black at the foot
     val tone = remember(cover) {
         cover?.let { c ->
             val one = android.graphics.Bitmap.createScaledBitmap(c, 1, 1, true).getPixel(0, 0)
-            Color(android.graphics.Color.red(one) / 255f * 0.45f, android.graphics.Color.green(one) / 255f * 0.45f, android.graphics.Color.blue(one) / 255f * 0.45f)
-        } ?: Color(0xFF1A1A1A)
+            Color(
+                android.graphics.Color.red(one) / 255f * 0.36f,
+                android.graphics.Color.green(one) / 255f * 0.36f,
+                android.graphics.Color.blue(one) / 255f * 0.36f,
+            )
+        } ?: Color(0xFF13161C)
     }
-    Column(
+    val smoothProgress by animateFloatAsState(
+        targetValue = progress.coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+        label = "export_progress",
+    )
+    Box(
         Modifier.fillMaxSize()
-            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(tone, Color(0xFF0D0D0D))))
+            .background(Brush.verticalGradient(listOf(tone, Palette.SurfaceDark, Palette.Black)))
             .statusBarsPadding().navigationBarsPadding()
             .clickable(enabled = false) {},
+        contentAlignment = Alignment.TopCenter,
     ) {
-        Row(Modifier.fillMaxWidth().height(50.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp).clickable {
-                if (stage is Stage.Running) runCatching { cancelExport() }
-                onClose()
-            }, contentAlignment = Alignment.Center) {
-                Glyph(if (stage is Stage.Done) LucideIcons.ChevronLeft else LucideIcons.X, Palette.Text, size = 26.dp)
-            }
-            Spacer(Modifier.weight(1f))
-            if (stage is Stage.Done) {
-                Text("Listo", style = Type.BodyStrong, modifier = Modifier.clickable(onClick = onHome).padding(12.dp))
-            }
-        }
-        Column(Modifier.fillMaxWidth().weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-            Spacer(Modifier.height(24.dp))
-            val b = cover
-            val t = vm.timeline
-            val aspect = if (t != null && t.height > 0u) t.width.toFloat() / t.height.toFloat() else 9f / 16f
-            Box(
-                Modifier.height(300.dp).aspectRatio(aspect.coerceIn(0.4f, 2.2f)).clip(RoundedCornerShape(10.dp)).background(Color.Black),
-                contentAlignment = Alignment.Center,
+        Column(
+            Modifier.fillMaxSize().widthIn(max = 520.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Row(
+                Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                val st = stage
-                if (st is Stage.Done && st.uri != null && !vm.exportGif && !vm.exportPhoto) {
-                    // the finished video, playing quietly in place of the cover
-                    androidx.compose.ui.viewinterop.AndroidView(
-                        factory = { ctx ->
-                            android.widget.VideoView(ctx).apply {
-                                setOnPreparedListener { mp ->
-                                    mp.isLooping = true
-                                    mp.setVolume(0f, 0f)
-                                    start()
-                                }
-                                setVideoURI(st.uri)
-                            }
+                val closeSource = remember { MutableInteractionSource() }
+                Box(
+                    Modifier
+                        .size(38.dp)
+                        .pressScale(closeSource, 0.92f)
+                        .clip(CircleShape)
+                        .background(Color(0x6612141A))
+                        .border(0.75.dp, Palette.HairlineSubtle, CircleShape)
+                        .clickable(interactionSource = closeSource, indication = null) {
+                            if (stage is Stage.Running) runCatching { cancelExport() }
+                            onClose()
                         },
-                        modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Glyph(
+                        if (stage is Stage.Done) LucideIcons.ChevronLeft else LucideIcons.X,
+                        Palette.Text,
+                        size = 20.dp,
                     )
-                } else if (b != null) {
-                    Image(b.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 }
-                if (stage is Stage.Running) {
-                    // the share done, written over the dimmed cover
-                    Box(Modifier.fillMaxSize().background(Color(0x99000000)), contentAlignment = Alignment.Center) {
-                        Text("${(progress * 100).roundToInt()}%", style = Type.Title.copy(fontSize = 30.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
-                    }
+                Spacer(Modifier.weight(1f))
+                if (stage is Stage.Done) {
+                    val doneSource = remember { MutableInteractionSource() }
                     Box(
-                        Modifier.align(Alignment.BottomStart).fillMaxWidth(progress.coerceIn(0f, 1f)).height(3.dp).background(Palette.Accent),
-                    )
-                }
-            }
-            Spacer(Modifier.height(28.dp))
-            when (val st = stage) {
-                is Stage.Running -> {
-                    // a tip between two rules, as the page keeps the user waiting
-                    Row(Modifier.padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f).height(1.dp).background(Color(0x33FFFFFF)))
-                        Glyph(LucideIcons.Lightbulb, Palette.TextSecondary, size = 16.dp, modifier = Modifier.padding(horizontal = 8.dp))
+                        Modifier
+                            .pressScale(doneSource, 0.95f)
+                            .clip(RoundedCornerShape(Radii.Pill))
+                            .background(Palette.Accent)
+                            .clickable(interactionSource = doneSource, indication = null, onClick = onHome)
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Text(
-                            "Puedes salir de NexCut mientras se guarda el vídeo",
-                            style = Type.Small.copy(textAlign = TextAlign.Center),
-                            modifier = Modifier.width(240.dp),
+                            "Listo",
+                            style = Type.BodyStrong.copy(color = Palette.OnAccent, fontSize = 13.5.sp),
                         )
-                        Box(Modifier.padding(start = 8.dp).weight(1f).height(1.dp).background(Color(0x33FFFFFF)))
                     }
-                }
-                is Stage.Done -> {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Glyph(LucideIcons.CircleCheck, Palette.Accent, size = 20.dp)
-                        Spacer(Modifier.width(6.dp))
-                        Text(if (vm.exportGif || vm.exportPhoto) "Guardado en Imágenes" else "Guardado en tu dispositivo", style = Type.BodyStrong.copy(fontSize = 16.sp))
-                    }
-                    Spacer(Modifier.height(26.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(36.dp)) {
-                        ShareTarget(LucideIcons.Share2, "Compartir") { st.uri?.let { share(context, it) } }
-                        ShareTarget(LucideIcons.ExternalLink, "Abrir") { st.uri?.let { open(context, it, vm.exportGif, vm.exportPhoto) } }
-                    }
-                }
-                is Stage.Failed -> {
-                    Text("Error al exportar", style = Type.Title)
-                    Spacer(Modifier.height(8.dp))
-                    Text(st.message, style = Type.Small.copy(textAlign = TextAlign.Center), modifier = Modifier.padding(horizontal = 32.dp))
-                    Spacer(Modifier.height(20.dp))
-                    Box(
-                        Modifier.clip(RoundedCornerShape(8.dp)).background(Palette.Accent).clickable {
-                            progress = 0f
-                            stage = Stage.Running(0f)
-                            attempt++
-                        }.padding(horizontal = 24.dp, vertical = 10.dp),
-                    ) { Text("Reintentar", style = Type.BodyStrong.copy(color = Color.White)) }
                 }
             }
-        }
-        if (stage is Stage.Done) {
-            Box(
-                Modifier.padding(16.dp).fillMaxWidth().height(44.dp).clip(RoundedCornerShape(8.dp)).background(Color(0x22FFFFFF)).clickable(onClick = onHome),
-                contentAlignment = Alignment.Center,
-            ) { Text("Nuevo proyecto", style = Type.BodyStrong) }
+            Column(
+                Modifier.fillMaxWidth().weight(1f).padding(horizontal = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Spacer(Modifier.height(18.dp))
+                val b = cover
+                val t = vm.timeline
+                val aspect = if (t != null && t.height > 0u) t.width.toFloat() / t.height.toFloat() else 9f / 16f
+                val previewShape = RoundedCornerShape(16.dp)
+                Box(
+                    Modifier
+                        .height(300.dp)
+                        .aspectRatio(aspect.coerceIn(0.4f, 2.2f))
+                        .clip(previewShape)
+                        .background(Palette.Black)
+                        .border(0.75.dp, Palette.HairlineStrong, previewShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val st = stage
+                    if (st is Stage.Done && st.uri != null && !vm.exportGif && !vm.exportPhoto) {
+                        // the finished video, playing quietly in place of the cover
+                        androidx.compose.ui.viewinterop.AndroidView(
+                            factory = { ctx ->
+                                android.widget.VideoView(ctx).apply {
+                                    setOnPreparedListener { mp ->
+                                        mp.isLooping = true
+                                        mp.setVolume(0f, 0f)
+                                        start()
+                                    }
+                                    setVideoURI(st.uri)
+                                }
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else if (b != null) {
+                        Image(b.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    }
+                    if (stage is Stage.Running) {
+                        // percentage centered inside a subtle frosted pill over the dimmed cover
+                        Box(Modifier.fillMaxSize().background(Color(0x9E000000)), contentAlignment = Alignment.Center) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    "${(smoothProgress * 100).roundToInt()}%",
+                                    style = Type.Display.copy(fontSize = 34.sp, fontWeight = FontWeight.Bold),
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    "Exportando...",
+                                    style = Type.Caption.copy(color = Color.White.copy(alpha = 0.78f), fontSize = 12.sp),
+                                )
+                            }
+                        }
+                        Box(
+                            Modifier
+                                .align(Alignment.BottomStart)
+                                .fillMaxWidth()
+                                .height(4.dp)
+                                .background(Color(0x44FFFFFF)),
+                        ) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth(smoothProgress)
+                                    .height(4.dp)
+                                    .background(Palette.Accent),
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(28.dp))
+                AnimatedContent(
+                    targetState = stage,
+                    transitionSpec = {
+                        (fadeIn(tween(220)) + slideInVertically(tween(220, easing = FastOutSlowInEasing)) { it / 6 })
+                            .togetherWith(fadeOut(tween(140)))
+                    },
+                    contentKey = { it::class },
+                    label = "export_stage",
+                ) { st ->
+                    Column(
+                        Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        when (st) {
+                            is Stage.Running -> {
+                                val tipShape = RoundedCornerShape(Radii.Card)
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clip(tipShape)
+                                        .background(Palette.SurfaceCard)
+                                        .border(0.75.dp, Palette.HairlineSubtle, tipShape)
+                                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Box(
+                                        Modifier
+                                            .size(34.dp)
+                                            .clip(CircleShape)
+                                            .background(Palette.AccentSoft),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Glyph(LucideIcons.Lightbulb, Palette.Accent, size = 16.dp)
+                                    }
+                                    Spacer(Modifier.width(12.dp))
+                                    Text(
+                                        "Puedes salir de NexCut mientras se guarda el vídeo",
+                                        style = Type.Small.copy(color = Palette.TextSecondary, lineHeight = 18.sp),
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                            }
+                            is Stage.Done -> {
+                                Row(
+                                    Modifier
+                                        .clip(RoundedCornerShape(Radii.Pill))
+                                        .background(Palette.AccentSoft)
+                                        .border(0.75.dp, Palette.Accent.copy(alpha = 0.35f), RoundedCornerShape(Radii.Pill))
+                                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Glyph(LucideIcons.CircleCheck, Palette.Accent, size = 18.dp)
+                                    Spacer(Modifier.width(7.dp))
+                                    Text(
+                                        if (vm.exportGif || vm.exportPhoto) "Guardado en Imágenes" else "Guardado en tu dispositivo",
+                                        style = Type.BodyStrong.copy(fontSize = 14.5.sp),
+                                    )
+                                }
+                                Spacer(Modifier.height(26.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+                                    ShareTarget(LucideIcons.Share2, "Compartir") { st.uri?.let { share(context, it) } }
+                                    ShareTarget(LucideIcons.ExternalLink, "Abrir") { st.uri?.let { open(context, it, vm.exportGif, vm.exportPhoto) } }
+                                }
+                            }
+                            is Stage.Failed -> {
+                                val errShape = RoundedCornerShape(Radii.Card)
+                                Column(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clip(errShape)
+                                        .background(Palette.SurfaceCard)
+                                        .border(0.75.dp, Palette.Danger.copy(alpha = 0.28f), errShape)
+                                        .padding(20.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    Box(
+                                        Modifier
+                                            .size(44.dp)
+                                            .clip(CircleShape)
+                                            .background(Palette.DangerSoft),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Glyph(LucideIcons.X, Palette.Danger, size = 20.dp)
+                                    }
+                                    Spacer(Modifier.height(12.dp))
+                                    Text("Error al exportar", style = Type.Title)
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(
+                                        st.message,
+                                        style = Type.Small.copy(textAlign = TextAlign.Center, lineHeight = 18.sp),
+                                    )
+                                    Spacer(Modifier.height(18.dp))
+                                    PrimaryButton(
+                                        label = "Reintentar",
+                                        modifier = Modifier.fillMaxWidth(),
+                                        onClick = {
+                                            progress = 0f
+                                            stage = Stage.Running(0f)
+                                            attempt++
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (stage is Stage.Done) {
+                SecondaryButton(
+                    label = "Nuevo proyecto",
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp).fillMaxWidth(),
+                    onClick = onHome,
+                )
+            }
         }
     }
 }
 
-/** One way to send the finished video on: a round button and its name under it. */
+/** One way to send the finished video on: a round bordered button and its name under it. */
 @Composable
 private fun ShareTarget(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
-    Column(Modifier.clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(52.dp).clip(RoundedCornerShape(26.dp)).background(Color(0x26FFFFFF)), contentAlignment = Alignment.Center) {
-            Glyph(icon, Palette.Text, size = 22.dp)
+    val source = remember { MutableInteractionSource() }
+    Column(
+        Modifier
+            .pressScale(source, 0.93f)
+            .clickable(interactionSource = source, indication = null, onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier
+                .size(54.dp)
+                .clip(CircleShape)
+                .background(Palette.SurfaceElevated)
+                .border(0.75.dp, Palette.HairlineStrong, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Glyph(icon, Palette.Text, size = 21.dp)
         }
-        Spacer(Modifier.height(6.dp))
-        Text(label, style = Type.Small.copy(color = Palette.Text))
+        Spacer(Modifier.height(8.dp))
+        Text(label, style = Type.Small.copy(color = Palette.Text, fontWeight = FontWeight.Medium))
     }
 }
 
@@ -330,7 +504,7 @@ private fun open(context: Context, uri: Uri, gif: Boolean, photo: Boolean = fals
     }
 }
 
-/** Saves a still as a JPEG in Pictures/CapCraft. */
+/** Saves a still as a JPEG in Pictures/NexCut. */
 private fun publishPhoto(context: Context, picture: Bitmap): Uri? = runCatching {
     val name = "NexCut_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + ".jpg"
     val values = ContentValues().apply {
@@ -349,7 +523,7 @@ private fun publishPhoto(context: Context, picture: Bitmap): Uri? = runCatching 
     uri
 }.getOrNull()
 
-/** Copies a finished GIF into Pictures/CapCraft and deletes the cache copy. */
+/** Copies a finished GIF into Pictures/NexCut and deletes the cache copy. */
 private fun publishGif(context: Context, file: File): Uri? = runCatching {
     val values = ContentValues().apply {
         put(MediaStore.Images.Media.DISPLAY_NAME, file.name)
@@ -368,7 +542,7 @@ private fun publishGif(context: Context, file: File): Uri? = runCatching {
     uri
 }.getOrNull()
 
-/** Copies the finished file into Movies/CapCraft and deletes the cache copy. */
+/** Copies the finished file into Movies/NexCut and deletes the cache copy. */
 private fun publish(context: Context, file: File): Uri? = runCatching {
     val values = ContentValues().apply {
         put(MediaStore.Video.Media.DISPLAY_NAME, file.name)

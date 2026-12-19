@@ -6,12 +6,21 @@ import {
   Download,
   ExternalLink,
   FolderGit2,
+  Link2,
+  MessageCircle,
 } from 'lucide-react';
+import {
+  OFFICIAL_DOMAIN,
+  OFFICIAL_LINK_BY_ID,
+  OFFICIAL_ROUTES,
+  getFullShortUrl,
+} from './links';
 
-const OWNER_URL = 'https://github.com/vexaryxy';
-const REPO_URL = 'https://github.com/vexaryxy/NexCut_Apk';
+const OWNER_URL = OFFICIAL_LINK_BY_ID.github?.path ?? '/github';
+const DOWNLOAD_URL = OFFICIAL_LINK_BY_ID.download?.path ?? '/download';
+const SUPPORT_URL = OFFICIAL_LINK_BY_ID.support?.path ?? '/support';
+const REPO_URL = OFFICIAL_LINK_BY_ID.download?.target ?? 'https://github.com/vexaryxy/NexCut-apk';
 const RELEASES_URL = `${REPO_URL}/releases`;
-const LATEST_RELEASE_URL = `${REPO_URL}/releases/latest`;
 const ACTIONS_URL = `${REPO_URL}/actions`;
 const APP_VERSION = 'v26.7.0-VN';
 const API_RELEASES_URL = 'https://api.github.com/repos/vexaryxy/NexCut_Apk/releases';
@@ -160,6 +169,7 @@ export function App() {
   const [release, setRelease] = useState<ReleaseInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
+  const [copiedLinkId, setCopiedLinkId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -188,28 +198,37 @@ export function App() {
     };
   }, []);
 
-  const primaryHref = release?.apk?.browser_download_url ?? LATEST_RELEASE_URL;
-  const primaryLabel = release?.apk ? 'Descargar APK en GitHub' : 'Ir a Releases en GitHub';
+  const primaryHref = release?.apk?.browser_download_url ?? DOWNLOAD_URL;
+  const primaryLabel = release?.apk ? 'Descargar APK en GitHub' : 'Descargar NexCut';
 
-  const handleCopyLicense = async () => {
+  const copyText = async (value: string) => {
     try {
-      await navigator.clipboard.writeText(LICENSE_TEXT);
-      setCopied(true);
+      await navigator.clipboard.writeText(value);
     } catch {
       const textarea = document.createElement('textarea');
-      textarea.value = LICENSE_TEXT;
+      textarea.value = value;
       textarea.style.position = 'fixed';
       textarea.style.opacity = '0';
       document.body.appendChild(textarea);
       textarea.select();
       try {
         document.execCommand('copy');
-        setCopied(true);
       } finally {
         document.body.removeChild(textarea);
       }
     }
+  };
+
+  const handleCopyLicense = async () => {
+    await copyText(LICENSE_TEXT);
+    setCopied(true);
     window.setTimeout(() => setCopied(false), 2200);
+  };
+
+  const handleCopyShortLink = async (id: string, fullUrl: string) => {
+    await copyText(fullUrl);
+    setCopiedLinkId(id);
+    window.setTimeout(() => setCopiedLinkId((cur) => (cur === id ? null : cur)), 2000);
   };
 
   return (
@@ -240,18 +259,32 @@ export function App() {
               Instalación
             </a>
             <a
+              href="#enlaces"
+              className="hover:text-white transition-colors duration-150 whitespace-nowrap shrink-0"
+            >
+              Enlaces
+            </a>
+            <a
               href="#licencia"
               className="hover:text-white transition-colors duration-150 whitespace-nowrap shrink-0"
             >
               Licencia
             </a>
             <a
-              href={REPO_URL}
+              href={OWNER_URL}
               target="_blank"
               rel="noopener noreferrer"
               className="hover:text-white transition-colors duration-150 whitespace-nowrap shrink-0"
             >
               GitHub
+            </a>
+            <a
+              href={SUPPORT_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-white transition-colors duration-150 whitespace-nowrap shrink-0"
+            >
+              Soporte
             </a>
           </nav>
 
@@ -403,12 +436,12 @@ export function App() {
                   <div className="flex items-center justify-between gap-4 text-xs text-[#A1A1AA]">
                     <span>Repositorio APK</span>
                     <a
-                      href={REPO_URL}
+                      href={DOWNLOAD_URL}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 font-mono text-[#00CAE0] hover:underline whitespace-nowrap shrink-0"
                     >
-                      <span>vexaryxy/NexCut_Apk</span>
+                      <span>vexaryxy/NexCut-apk</span>
                       <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                     </a>
                   </div>
@@ -450,6 +483,105 @@ export function App() {
                   </p>
                 </div>
               ))}
+            </div>
+          </div>
+        </section>
+
+        <section
+          id="enlaces"
+          className="border-t border-white/[0.08] py-16 sm:py-20"
+        >
+          <div className="mx-auto max-w-6xl px-5 sm:px-8">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+              <div className="max-w-xl">
+                <p className="font-mono text-xs font-medium tracking-wide text-[#00CAE0]">
+                  {OFFICIAL_DOMAIN}/
+                </p>
+                <h2 className="mt-2 text-2xl font-bold tracking-tight text-white sm:text-3xl">
+                  Enlaces oficiales de NEXCUT
+                </h2>
+                <p className="mt-2 text-sm leading-relaxed text-[#A1A1AA] sm:text-base">
+                  Rutas cortas con redirección permanente HTTP 301 sobre HTTPS, listas
+                  para abrir desde cualquier navegador o dispositivo.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-3">
+              {OFFICIAL_ROUTES.map((route) => {
+                const fullUrl = getFullShortUrl(route);
+                const isCopied = copiedLinkId === route.id;
+                const Icon =
+                  route.id === 'download'
+                    ? Download
+                    : route.id === 'support'
+                      ? MessageCircle
+                      : Link2;
+
+                return (
+                  <article
+                    key={route.id}
+                    className="flex h-full flex-col justify-between rounded-2xl border border-white/[0.1] bg-[#111114] p-5 sm:p-6"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/[0.1] bg-[#18181C] text-[#00CAE0]">
+                          <Icon className="h-4 w-4" aria-hidden="true" />
+                        </span>
+                        <span className="rounded-md border border-white/[0.08] bg-[#18181C] px-2 py-1 font-mono text-[11px] font-medium text-[#D4D4D8]">
+                          HTTP {route.statusCode}
+                        </span>
+                      </div>
+
+                      <h3 className="mt-4 text-base font-semibold text-white">
+                        {route.label}
+                      </h3>
+                      <p className="mt-1 text-sm text-[#A1A1AA]">
+                        {route.description}
+                      </p>
+
+                      <div className="mt-4 space-y-1.5 border-t border-white/[0.08] pt-4 text-xs">
+                        <p className="font-mono font-medium text-[#00CAE0] break-all">
+                          {fullUrl}
+                        </p>
+                        <p className="font-mono text-[#71717A] break-all">
+                          → {route.target}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="mt-5 flex items-center gap-2.5">
+                      <a
+                        href={route.path}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#00CAE0] px-3 text-xs font-semibold text-[#09090B] transition-all duration-150 hover:brightness-110 whitespace-nowrap"
+                      >
+                        <span>Abrir</span>
+                        <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyShortLink(route.id, fullUrl)}
+                        className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-white/[0.12] bg-[#18181C] px-3 text-xs font-medium text-white transition-colors duration-150 hover:bg-[#222228] whitespace-nowrap"
+                        aria-label={`Copiar ${fullUrl}`}
+                      >
+                        {isCopied ? (
+                          <>
+                            <Check className="h-3.5 w-3.5 text-[#00CAE0]" aria-hidden="true" />
+                            <span>Copiado</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3.5 w-3.5 text-[#A1A1AA]" aria-hidden="true" />
+                            <span>Copiar</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
           </div>
         </section>
@@ -595,18 +727,32 @@ export function App() {
               Instalación
             </a>
             <a
+              href="#enlaces"
+              className="hover:text-white transition-colors duration-150 whitespace-nowrap shrink-0"
+            >
+              Enlaces
+            </a>
+            <a
               href="#licencia"
               className="hover:text-white transition-colors duration-150 whitespace-nowrap shrink-0"
             >
               Licencia
             </a>
             <a
-              href={REPO_URL}
+              href={OWNER_URL}
               target="_blank"
               rel="noopener noreferrer"
               className="hover:text-white transition-colors duration-150 whitespace-nowrap shrink-0"
             >
               GitHub
+            </a>
+            <a
+              href={SUPPORT_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-white transition-colors duration-150 whitespace-nowrap shrink-0"
+            >
+              Soporte
             </a>
           </nav>
         </div>

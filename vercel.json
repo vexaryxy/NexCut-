@@ -1,0 +1,41 @@
+{
+  "trailingSlash": false,
+  "redirects": [
+    {
+      "source": "/github",
+      "destination": "https://github.com/vexaryxy/",
+      "statusCode": 301
+    },
+    {
+      "source": "/github/",
+      "destination": "https://github.com/vexaryxy/",
+      "statusCode": 301
+    },
+    {
+      "source": "/download",
+      "destination": "https://github.com/vexaryxy/NexCut-apk",
+      "statusCode": 301
+    },
+    {
+      "source": "/download/",
+      "destination": "https://github.com/vexaryxy/NexCut-apk",
+      "statusCode": 301
+    },
+    {
+      "source": "/support",
+      "destination": "https://wa.me/5491162424280",
+      "statusCode": 301
+    },
+    {
+      "source": "/support/",
+      "destination": "https://wa.me/5491162424280",
+      "statusCode": 301
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}

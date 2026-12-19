@@ -12,6 +12,12 @@ import android.provider.MediaStore
 import android.util.Size
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,6 +26,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -59,12 +66,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.compose.foundation.shape.CircleShape
 import io.github.artcraftandroid.capcraft.ui.Glyph
 import io.github.artcraftandroid.capcraft.ui.LucideIcons
 import io.github.artcraftandroid.capcraft.ui.Palette
+import io.github.artcraftandroid.capcraft.ui.Radii
 import io.github.artcraftandroid.capcraft.ui.Type
+import io.github.artcraftandroid.capcraft.ui.common.Divider
 import io.github.artcraftandroid.capcraft.ui.common.MediaKinds
 import io.github.artcraftandroid.capcraft.ui.common.MediaPick
+import io.github.artcraftandroid.capcraft.ui.common.pressScale
 import io.github.artcraftandroid.capcraft.ui.editor.EditorViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -246,135 +257,242 @@ fun SoundsPage(vm: EditorViewModel) {
         vm.panel = null
     }
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(Color(0xFF121212))
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-            .statusBarsPadding()
-            .navigationBarsPadding(),
+    val entered = remember { MutableTransitionState(false).apply { targetState = true } }
+    AnimatedVisibility(
+        visibleState = entered,
+        enter = slideInVertically(tween(240, easing = FastOutSlowInEasing)) { it / 12 } + fadeIn(tween(180)),
     ) {
-        Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp).clickable { vm.panel = null }, contentAlignment = Alignment.Center) {
-                Glyph(LucideIcons.X, Color.White, size = 24.dp, description = "Cerrar")
-            }
-            Text(
-                "Sounds",
-                style = Type.BodyStrong.copy(color = Color.White, fontSize = 17.sp),
-                modifier = Modifier.weight(1f),
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            )
-            Spacer(Modifier.width(44.dp))
-        }
-        Row(
-            Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(38.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF2A2A2A)).padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(Palette.SurfaceDark)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                .statusBarsPadding()
+                .navigationBarsPadding(),
         ) {
-            Glyph(LucideIcons.Search, Palette.TextSecondary, size = 18.dp)
-            Spacer(Modifier.width(8.dp))
-            Box(Modifier.weight(1f)) {
-                if (query.isEmpty()) Text("Buscar tus sonidos", style = Type.Body.copy(color = Palette.TextSecondary, fontSize = 15.sp))
-                BasicTextField(
-                    query,
-                    { query = it },
-                    singleLine = true,
-                    textStyle = Type.Body.copy(color = Color.White, fontSize = 15.sp),
-                    cursorBrush = SolidColor(Palette.Accent),
-                    modifier = Modifier.fillMaxWidth(),
+            Row(
+                Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val closeSource = remember { MutableInteractionSource() }
+                Box(
+                    Modifier
+                        .size(38.dp)
+                        .pressScale(closeSource, 0.92f)
+                        .clip(CircleShape)
+                        .background(Palette.SurfaceCard)
+                        .border(0.75.dp, Palette.HairlineSubtle, CircleShape)
+                        .clickable(interactionSource = closeSource, indication = null) { vm.panel = null },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Glyph(LucideIcons.X, Color.White, size = 19.dp, description = "Cerrar")
+                }
+                Text(
+                    "Sonidos",
+                    style = Type.Title.copy(color = Color.White, fontSize = 17.sp),
+                    modifier = Modifier.weight(1f),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 )
+                Spacer(Modifier.width(38.dp))
             }
-        }
-        Spacer(Modifier.height(10.dp))
-        Row(Modifier.fillMaxWidth().height(44.dp)) {
-            listOf(LucideIcons.Folder, LucideIcons.Bookmark).forEachIndexed { i, icon ->
-                Box(Modifier.weight(1f).fillMaxSize().clickable { tab = i }, contentAlignment = Alignment.Center) {
-                    Glyph(icon, if (i == tab) Color.White else Palette.TextSecondary, size = 22.dp)
-                    if (i == tab) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp).background(Palette.Accent))
+            Row(
+                Modifier
+                    .padding(horizontal = 16.dp)
+                    .fillMaxWidth()
+                    .height(42.dp)
+                    .clip(RoundedCornerShape(Radii.Input))
+                    .background(Palette.SurfaceCard)
+                    .border(0.75.dp, Palette.HairlineSubtle, RoundedCornerShape(Radii.Input))
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Glyph(LucideIcons.Search, Palette.TextSecondary, size = 18.dp)
+                Spacer(Modifier.width(8.dp))
+                Box(Modifier.weight(1f)) {
+                    if (query.isEmpty()) Text("Buscar tus sonidos", style = Type.Body.copy(color = Palette.TextSecondary, fontSize = 14.5.sp))
+                    BasicTextField(
+                        query,
+                        { query = it },
+                        singleLine = true,
+                        textStyle = Type.Body.copy(color = Color.White, fontSize = 14.5.sp),
+                        cursorBrush = SolidColor(Palette.Accent),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (query.isNotEmpty()) {
+                    Box(Modifier.size(26.dp).clickable { query = "" }, contentAlignment = Alignment.Center) {
+                        Glyph(LucideIcons.X, Palette.TextSecondary, size = 15.dp, description = "Limpiar")
+                    }
                 }
             }
-        }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF2A2A2A)))
-        val needle = query.trim().lowercase()
-        fun List<Sound>.matching() = if (needle.isEmpty()) this else filter { needle in it.title.lowercase() || needle in it.artist.lowercase() }
-        LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
-            if (tab == 0) {
-                item {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                        Spacer(Modifier.height(16.dp))
-                        Text("Tu audio", style = Type.Body.copy(color = Color.White, fontSize = 17.sp))
-                        Spacer(Modifier.height(14.dp))
-                        Row(Modifier.fillMaxWidth()) {
-                            ShelfTile("Extracted", LucideIcons.ImagePlay, !device, Modifier.weight(1f)) { device = false }
-                            Spacer(Modifier.width(36.dp))
-                            ShelfTile("Device", LucideIcons.Folder, device, Modifier.weight(1f)) {
-                                device = true
-                                if (!allowed) ask.launch(audioPermission())
-                            }
-                        }
-                        Spacer(Modifier.height(18.dp))
-                        if (!device) {
-                            Box(
-                                Modifier.fillMaxWidth().height(40.dp).clip(RoundedCornerShape(20.dp)).border(1.dp, Palette.Accent, RoundedCornerShape(20.dp))
-                                    .clickable {
-                                        MediaPick.open(MediaKinds.VIDEO, multiple = false) { uris ->
-                                            val uri = uris.first()
-                                            SoundShelf.addExtracted(context, describeVideo(context, uri))
-                                            shelf++
-                                            take(uri)
-                                            vm.panel = null
-                                        }
-                                    },
-                                contentAlignment = Alignment.Center,
-                            ) { Text("Extraer audio de un vídeo", style = Type.Body.copy(color = Palette.Accent, fontSize = 15.sp)) }
-                            Spacer(Modifier.height(8.dp))
-                        } else if (!allowed) {
-                            Text("Permite el acceso a la música de este teléfono para verla aquí.", style = Type.Small.copy(color = Palette.TextSecondary))
-                            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth().height(44.dp)) {
+                listOf(
+                    "Biblioteca" to LucideIcons.Folder,
+                    "Guardados" to LucideIcons.Bookmark,
+                ).forEachIndexed { i, (label, icon) ->
+                    val active = i == tab
+                    Box(Modifier.weight(1f).fillMaxSize().clickable { tab = i }, contentAlignment = Alignment.Center) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Glyph(icon, if (active) Palette.Accent else Palette.TextSecondary, size = 17.dp)
+                            Spacer(Modifier.width(6.dp))
                             Text(
-                                "Choose a file instead",
-                                style = Type.Body.copy(color = Palette.Accent),
-                                modifier = Modifier.clickable { fromFiles.launch(arrayOf("audio/*")) }.padding(vertical = 6.dp),
+                                label,
+                                style = Type.Body.copy(
+                                    color = if (active) Palette.Accent else Palette.TextSecondary,
+                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                    fontSize = 14.sp,
+                                ),
+                            )
+                        }
+                        if (active) {
+                            Box(
+                                Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .width(56.dp)
+                                    .height(2.5.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(Palette.Accent),
                             )
                         }
                     }
                 }
-                val list = (if (device) music.orEmpty() else extracted).matching()
-                items(list, key = { "${device}|${it.uri}" }) { s ->
-                    SoundRow(s, playing == s.uri, favourites.any { it.uri == s.uri }, heard, ::seek, onPlay = { play(s) }, onUse = { use(s) }, onKeep = {
-                        SoundShelf.toggleFavourite(context, s)
-                        shelf++
-                    })
-                }
-                if (device && allowed && music != null && music.orEmpty().isEmpty()) {
-                    item { Text("No hay música en este teléfono", style = Type.Small.copy(color = Palette.TextSecondary), modifier = Modifier.padding(20.dp)) }
-                }
-            } else {
-                val list = favourites.matching()
-                if (list.isEmpty()) {
-                    item { Text("Los sonidos guardados aparecerán aquí.", style = Type.Small.copy(color = Palette.TextSecondary), modifier = Modifier.padding(20.dp)) }
-                }
-                items(list, key = { "fav|${it.uri}" }) { s ->
-                    SoundRow(s, playing == s.uri, true, heard, ::seek, onPlay = { play(s) }, onUse = { use(s) }, onKeep = {
-                        SoundShelf.toggleFavourite(context, s)
-                        shelf++
-                    })
+            }
+            Divider()
+            val needle = query.trim().lowercase()
+            fun List<Sound>.matching() = if (needle.isEmpty()) this else filter { needle in it.title.lowercase() || needle in it.artist.lowercase() }
+            LazyColumn(
+                Modifier.fillMaxWidth().weight(1f),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 20.dp),
+            ) {
+                if (tab == 0) {
+                    item {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                            Spacer(Modifier.height(16.dp))
+                            Text("TU AUDIO", style = Type.Section)
+                            Spacer(Modifier.height(10.dp))
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                ShelfTile("Extraído", LucideIcons.ImagePlay, !device, Modifier.weight(1f)) { device = false }
+                                ShelfTile("Dispositivo", LucideIcons.Folder, device, Modifier.weight(1f)) {
+                                    device = true
+                                    if (!allowed) ask.launch(audioPermission())
+                                }
+                            }
+                            Spacer(Modifier.height(14.dp))
+                            if (!device) {
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .height(44.dp)
+                                        .clip(RoundedCornerShape(Radii.Button))
+                                        .background(Palette.AccentSoft)
+                                        .border(1.dp, Palette.Accent.copy(alpha = 0.5f), RoundedCornerShape(Radii.Button))
+                                        .clickable {
+                                            MediaPick.open(MediaKinds.VIDEO, multiple = false) { uris ->
+                                                val uri = uris.first()
+                                                SoundShelf.addExtracted(context, describeVideo(context, uri))
+                                                shelf++
+                                                take(uri)
+                                                vm.panel = null
+                                            }
+                                        },
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Glyph(LucideIcons.AudioLines, Palette.Accent, size = 18.dp)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Extraer audio de un vídeo", style = Type.BodyStrong.copy(color = Palette.Accent, fontSize = 14.sp))
+                                }
+                                Spacer(Modifier.height(8.dp))
+                            } else if (!allowed) {
+                                Column(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(Radii.Card))
+                                        .background(Palette.SurfaceCard)
+                                        .border(0.75.dp, Palette.HairlineSubtle, RoundedCornerShape(Radii.Card))
+                                        .padding(14.dp),
+                                ) {
+                                    Text(
+                                        "Permite el acceso a la música de este teléfono para verla aquí.",
+                                        style = Type.Small.copy(color = Palette.TextSecondary),
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(
+                                        "Elegir un archivo",
+                                        style = Type.BodyStrong.copy(color = Palette.Accent, fontSize = 13.5.sp),
+                                        modifier = Modifier.clickable { fromFiles.launch(arrayOf("audio/*")) }.padding(vertical = 4.dp),
+                                    )
+                                }
+                                Spacer(Modifier.height(8.dp))
+                            }
+                        }
+                    }
+                    val list = (if (device) music.orEmpty() else extracted).matching()
+                    items(list, key = { "${device}|${it.uri}" }) { s ->
+                        SoundRow(s, playing == s.uri, favourites.any { it.uri == s.uri }, heard, ::seek, onPlay = { play(s) }, onUse = { use(s) }, onKeep = {
+                            SoundShelf.toggleFavourite(context, s)
+                            shelf++
+                        })
+                    }
+                    if (device && allowed && music != null && music.orEmpty().isEmpty()) {
+                        item {
+                            Text(
+                                "No hay música en este teléfono",
+                                style = Type.Small.copy(color = Palette.TextSecondary),
+                                modifier = Modifier.padding(20.dp),
+                            )
+                        }
+                    }
+                } else {
+                    val list = favourites.matching()
+                    if (list.isEmpty()) {
+                        item {
+                            Text(
+                                "Los sonidos guardados aparecerán aquí.",
+                                style = Type.Small.copy(color = Palette.TextSecondary),
+                                modifier = Modifier.padding(20.dp),
+                            )
+                        }
+                    }
+                    items(list, key = { "fav|${it.uri}" }) { s ->
+                        SoundRow(s, playing == s.uri, true, heard, ::seek, onPlay = { play(s) }, onUse = { use(s) }, onKeep = {
+                            SoundShelf.toggleFavourite(context, s)
+                            shelf++
+                        })
+                    }
                 }
             }
         }
     }
 }
 
-/** One of Your audio's two shelves, a dark tile, lit when chosen. */
+/** One of Your audio's two shelves, a modern rounded dark tile lit with cyan accent when chosen. */
 @Composable
 private fun ShelfTile(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(Radii.Card)
+    val source = remember { MutableInteractionSource() }
     Column(
-        modifier.height(76.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFF262626)).clickable(onClick = onClick),
+        modifier
+            .height(78.dp)
+            .pressScale(source, 0.96f)
+            .clip(shape)
+            .background(if (on) Palette.AccentSoft else Palette.SurfaceCard)
+            .border(0.75.dp, if (on) Palette.Accent.copy(alpha = 0.55f) else Palette.HairlineSubtle, shape)
+            .clickable(interactionSource = source, indication = null, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+        verticalArrangement = Arrangement.Center,
     ) {
-        Glyph(icon, if (on) Color.White else Palette.TextSecondary, size = 26.dp)
+        Glyph(icon, if (on) Palette.Accent else Palette.TextSecondary, size = 23.dp)
         Spacer(Modifier.height(6.dp))
-        Text(label, style = Type.Small.copy(color = if (on) Color.White else Palette.TextSecondary, fontSize = 12.sp))
+        Text(
+            label,
+            style = Type.Small.copy(
+                color = if (on) Color.White else Palette.TextSecondary,
+                fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
+                fontSize = 12.5.sp,
+            ),
+        )
     }
 }
 
@@ -394,22 +512,46 @@ private fun SoundRow(
     val cover by produceState<Bitmap?>(null, s.uri) {
         value = withContext(Dispatchers.IO) { runCatching { context.contentResolver.loadThumbnail(s.uri, Size(120, 120), null) }.getOrNull() }
     }
-    Column(Modifier.fillMaxWidth().background(if (playing) Color(0xFF1E1E1E) else Color.Transparent)) {
+    val rowShape = RoundedCornerShape(Radii.Tile)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 3.dp)
+            .clip(rowShape)
+            .background(if (playing) Palette.SurfaceElevated else Color.Transparent)
+            .border(
+                if (playing) 0.75.dp else 0.dp,
+                if (playing) Palette.Accent.copy(alpha = 0.35f) else Color.Transparent,
+                rowShape,
+            ),
+    ) {
         Row(
-            Modifier.fillMaxWidth().clickable(onClick = onPlay).padding(horizontal = 20.dp, vertical = 10.dp),
+            Modifier.fillMaxWidth().clickable(onClick = onPlay).padding(horizontal = 10.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.size(50.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFF2C2C2C)), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Palette.SurfaceCard)
+                    .border(0.75.dp, Palette.HairlineSubtle, RoundedCornerShape(10.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
                 val c = cover
                 if (c != null) Image(c.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                else Glyph(LucideIcons.Music2, Palette.TextSecondary, size = 22.dp)
-                if (playing) Box(Modifier.fillMaxSize().background(Color(0x66000000)), contentAlignment = Alignment.Center) {
-                    Glyph(LucideIcons.Pause, Color.White, size = 20.dp)
+                else Glyph(LucideIcons.Music2, Palette.TextSecondary, size = 20.dp)
+                if (playing) Box(Modifier.fillMaxSize().background(Color(0x88000000)), contentAlignment = Alignment.Center) {
+                    Glyph(LucideIcons.Pause, Palette.Accent, size = 20.dp)
                 }
             }
-            Spacer(Modifier.width(16.dp))
+            Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(s.title.ifEmpty { "Untitled" }, style = Type.Body.copy(color = Color.White, fontSize = 15.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    s.title.ifEmpty { "Sin título" },
+                    style = Type.BodyStrong.copy(color = if (playing) Palette.Accent else Color.White, fontSize = 14.5.sp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Spacer(Modifier.height(2.dp))
                 Text(
                     listOf(clock(s.durationMs), s.artist).filter { it.isNotEmpty() }.joinToString(" · "),
@@ -419,14 +561,21 @@ private fun SoundRow(
                 )
             }
             if (playing) {
-                Box(Modifier.size(40.dp).clickable(onClick = onKeep), contentAlignment = Alignment.Center) {
-                    Glyph(LucideIcons.Bookmark, if (kept) Palette.Accent else Color.White, size = 20.dp, description = "Guardar")
-                }
-                Spacer(Modifier.width(6.dp))
                 Box(
-                    Modifier.size(30.dp).clip(RoundedCornerShape(6.dp)).background(Palette.Accent).clickable(onClick = onUse),
+                    Modifier.size(38.dp).clip(CircleShape).clickable(onClick = onKeep),
                     contentAlignment = Alignment.Center,
-                ) { Glyph(LucideIcons.Plus, Color.White, size = 18.dp, description = "Usar") }
+                ) {
+                    Glyph(LucideIcons.Bookmark, if (kept) Palette.Accent else Color.White, size = 19.dp, description = "Guardar")
+                }
+                Spacer(Modifier.width(4.dp))
+                Box(
+                    Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Palette.Accent)
+                        .clickable(onClick = onUse),
+                    contentAlignment = Alignment.Center,
+                ) { Glyph(LucideIcons.Plus, Palette.OnAccent, size = 18.dp, description = "Usar") }
             }
         }
         if (playing) {
