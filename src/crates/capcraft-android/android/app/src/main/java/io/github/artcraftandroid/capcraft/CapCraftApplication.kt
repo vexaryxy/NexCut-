@@ -5,6 +5,7 @@ import android.content.ComponentCallbacks2
 import android.system.Os
 import io.github.artcraftandroid.capcraft.core.init
 import io.github.artcraftandroid.capcraft.core.trimMemory
+import io.github.artcraftandroid.capcraft.ui.editor.Thumbs
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -35,10 +36,21 @@ class CapCraftApplication : Application() {
     @Volatile
     private var engineLoaded = false
 
+    override fun onCreate() {
+        super.onCreate()
+        Thumbs.configure(Runtime.getRuntime().maxMemory())
+    }
+
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN && engineLoaded) {
-            scope.launch { runCatching { trimMemory() } }
+        @Suppress("DEPRECATION")
+        val lowForeground = level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW
+        val hidden = level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN
+        if (hidden || lowForeground) {
+            Thumbs.trim(clearAll = hidden)
+            if (engineLoaded) {
+                scope.launch { runCatching { trimMemory() } }
+            }
         }
     }
 }

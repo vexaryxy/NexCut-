@@ -35,6 +35,42 @@ const STICKER_SCALE: f64 = 0.35;
 /// engine's own default.
 const STILL_SECONDS: f64 = 5.0;
 
+/// Runs only the latest queued preview prefetch on a single background worker
+/// thread so playback and scrubbing never spawn unbounded OS threads or pile up
+/// stale decoder requests.
+fn schedule_prefetch(job: Box<dyn FnOnce() + Send + 'static>) {
+    type Slot = (
+        Mutex<Option<Box<dyn FnOnce() + Send + 'static>>>,
+        std::sync::Condvar,
+    );
+    static WORKER: std::sync::OnceLock<Arc<Slot>> = std::sync::OnceLock::new();
+    let slot = WORKER.get_or_init(|| {
+        let shared: Arc<Slot> = Arc::new((Mutex::new(None), std::sync::Condvar::new()));
+        let worker_slot = Arc::clone(&shared);
+        let _ = std::thread::Builder::new()
+            .name("capcraft-prefetch".to_owned())
+            .spawn(move || {
+                loop {
+                    let next = {
+                        let (lock, ready) = &*worker_slot;
+                        let mut guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
+                        while guard.is_none() {
+                            guard = ready.wait(guard).unwrap_or_else(PoisonError::into_inner);
+                        }
+                        guard.take()
+                    };
+                    if let Some(run) = next {
+                        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(run));
+                    }
+                }
+            });
+        shared
+    });
+    let (lock, ready) = &**slot;
+    *lock.lock().unwrap_or_else(PoisonError::into_inner) = Some(job);
+    ready.notify_one();
+}
+
 /// What the monitor's picture is doing, which says which copy of each file
 /// a frame is read from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
@@ -1176,7 +1212,7 @@ impl MobileSession {
         };
         if ahead > 0 {
             let monitor = context.monitor.clone();
-            std::thread::spawn(move || monitor.prefetch(clips, &settings, spec, ahead));
+            schedule_prefetch(Box::new(move || monitor.prefetch(clips, &settings, spec, ahead)));
         }
         Ok(Picture {
             width,

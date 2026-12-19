@@ -309,6 +309,7 @@ fun Timeline(vm: EditorViewModel, modifier: Modifier) {
     val dp = density.density
     val touchSlop = LocalViewConfiguration.current.touchSlop
     val measurer = rememberTextMeasurer()
+    val rulerCache = remember(density) { android.util.LruCache<String, androidx.compose.ui.text.TextLayoutResult>(96) }
     val scope = rememberCoroutineScope()
     var zoom by remember { mutableFloatStateOf(1f) }
     var vScroll by remember { mutableFloatStateOf(0f) }
@@ -553,10 +554,12 @@ fun Timeline(vm: EditorViewModel, modifier: Modifier) {
             val pxPerUs = Track.DP_PER_SECOND * dp * zoom / 1_000_000f
             val layout = Layout(size.width, size.height, dp, vm.playhead, pxPerUs, vScroll.coerceAtMost(Float.MAX_VALUE), rows, openKinds(vm))
             drawRect(Palette.Timeline)
-            drawRuler(layout, measurer)
+            drawRuler(layout, measurer, rulerCache)
             // the time, at the left of the ruler band
-            val now = measurer.measure(clock(vm.playhead), TextStyle(color = Palette.Text, fontSize = 12.sp))
-            val total = measurer.measure(" / " + clock(vm.timeline?.durationUs ?: 0), TextStyle(color = Palette.TextSecondary, fontSize = 12.sp))
+            val nowText = clock(vm.playhead)
+            val totalText = " / " + clock(vm.timeline?.durationUs ?: 0)
+            val now = rulerCache.get("c|$nowText") ?: measurer.measure(nowText, TextStyle(color = Palette.Text, fontSize = 12.sp)).also { rulerCache.put("c|$nowText", it) }
+            val total = rulerCache.get("t|$totalText") ?: measurer.measure(totalText, TextStyle(color = Palette.TextSecondary, fontSize = 12.sp)).also { rulerCache.put("t|$totalText", it) }
             val ty = (layout.rulerH - now.size.height) / 2f + 2 * dp
             drawRect(Palette.Timeline, Offset.Zero, Size(16 * dp + now.size.width + total.size.width + 8 * dp, layout.rulerH + 4 * dp))
             drawText(now, topLeft = Offset(16 * dp, ty))
@@ -570,23 +573,38 @@ fun Timeline(vm: EditorViewModel, modifier: Modifier) {
                         drawRect(Palette.HintRow, Offset(layout.x(0), top), Size(size.width - layout.x(0), layout.rowHeight(index)))
                     }
                 }
+                val t = trim
+                val d = drag
+                val selectedId = vm.selected
                 rows.forEachIndexed { index, row ->
-                    // the selected clip last, so its handles lie over its neighbours
-                    row.clips.sortedBy { it.id == vm.selected }.forEach { clip ->
+                    // Draw unselected clips first, then the selected clip on top without allocating sortedBy().
+                    var selectedClip: ClipView? = null
+                    var selectedRect: Rect? = null
+                    for (clip in row.clips) {
+                        if (d != null && d.clipId == clip.id) continue
                         var r = layout.clipRect(index, clip)
-                        val t = trim
                         if (t != null && t.first == clip.id) {
                             val dx = t.third * pxPerUs
                             r = if (t.second) r.copy(left = min(r.left + dx, r.right - 4 * dp)) else r.copy(right = max(r.right + dx, r.left + 4 * dp))
                         }
-                        val d = drag
-                        if (d != null && d.clipId == clip.id) return@forEach
-                        if (r.right < 0 || r.left > size.width) return@forEach
+                        if (r.right < 0 || r.left > size.width) continue
+                        if (clip.id == selectedId) {
+                            selectedClip = clip
+                            selectedRect = r
+                            continue
+                        }
                         if (layout.folded(index)) {
                             drawRect(foldColour(row.kind), Offset(r.left, r.top), Size(r.width, layout.foldH))
-                            return@forEach
+                            continue
                         }
                         drawClip(vm, row.kind, clip, r, layout, measurer, textIcon, effectIcon, filterIcon, musicIcon)
+                    }
+                    if (selectedClip != null && selectedRect != null) {
+                        if (layout.folded(index)) {
+                            drawRect(foldColour(row.kind), Offset(selectedRect.left, selectedRect.top), Size(selectedRect.width, layout.foldH))
+                        } else {
+                            drawClip(vm, row.kind, selectedClip, selectedRect, layout, measurer, textIcon, effectIcon, filterIcon, musicIcon)
+                        }
                     }
                 }
                 // the clip being dragged, over the others
@@ -788,7 +806,11 @@ private fun onTap(vm: EditorViewModel, layout: Layout, at: Offset, playhead: Lon
     @Suppress("UNUSED_VARIABLE") val unused = playhead
 }
 
-private fun DrawScope.drawRuler(layout: Layout, measurer: androidx.compose.ui.text.TextMeasurer) {
+private fun DrawScope.drawRuler(
+    layout: Layout,
+    measurer: androidx.compose.ui.text.TextMeasurer,
+    cache: android.util.LruCache<String, androidx.compose.ui.text.TextLayoutResult>,
+) {
     val dp = layout.dp
     val secondPx = layout.pxPerUs * 1_000_000f
     val half = Track.DP_PER_SECOND * dp / 2
@@ -805,7 +827,8 @@ private fun DrawScope.drawRuler(layout: Layout, measurer: androidx.compose.ui.te
                 val frames = ((t % 1_000_000) * 30 / 1_000_000)
                 if (t % 1_000_000 == 0L) mmss(t) else "${frames}f"
             } else mmss(t)
-            val m = measurer.measure(label, style)
+            val key = "r|$label"
+            val m = cache.get(key) ?: measurer.measure(label, style).also { cache.put(key, it) }
             drawText(m, topLeft = Offset(x - m.size.width / 2f, (layout.rulerH - m.size.height) / 2f + 2 * dp))
         } else {
             drawCircle(Palette.TextSecondary, 1.2f * dp, Offset(x, layout.rulerH / 2f + 2 * dp))

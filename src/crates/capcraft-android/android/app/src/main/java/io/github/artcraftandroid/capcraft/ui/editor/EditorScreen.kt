@@ -330,17 +330,22 @@ private class ScrubMeter {
     }
 }
 
+private class FrameSlot(val bitmap: Bitmap, val image: ImageBitmap)
+
 /**
  * Three bitmaps the engine draws into in turn: the one on screen, the one made ahead of it while playing, and one
- * more, so the one on screen is never written mid-frame.
+ * more, so the one on screen is never written mid-frame. Each slot caches its [ImageBitmap] wrapper.
  */
 private class FrameBuffers {
-    private val bitmaps = arrayOfNulls<Bitmap>(3)
+    private val slots = arrayOfNulls<FrameSlot>(3)
     private var next = 0
-    fun take(): Bitmap? = bitmaps[next]
-    fun put(b: Bitmap) {
-        bitmaps[next] = b
-        next = (next + 1) % bitmaps.size
+    fun take(): Bitmap? = slots[next]?.bitmap
+    fun put(b: Bitmap): FrameSlot {
+        val current = slots[next]
+        val slot = if (current != null && current.bitmap === b) current else FrameSlot(b, b.asImageBitmap())
+        slots[next] = slot
+        next = (next + 1) % slots.size
+        return slot
     }
 }
 
@@ -353,27 +358,30 @@ private fun rememberFrames(vm: EditorViewModel, width: Int, height: Int): ImageB
     val revision = vm.timeline?.revision
     LaunchedEffect(session, revision, width, height, vm.playing) {
         val s = session ?: return@LaunchedEffect
+        if (width <= 0 || height <= 0) return@LaunchedEffect
         if (vm.playing) {
             // which frame of the timeline an instant falls in, and the instant a frame is made for: a quarter of the way
             // in, as the engine takes the frame nearest the time it is asked for, and the middle was a tie that
             // rounding settled both ways, so one frame in three came back as the one before it
             val num = (vm.timeline?.fpsNum ?: 30L).coerceAtLeast(1L)
             val den = (vm.timeline?.fpsDen ?: 1L).coerceAtLeast(1L)
+            val endUs = vm.timeline?.durationUs ?: 0L
             fun frameAt(us: Long) = us * num / (den * 1_000_000L)
             fun timeOf(frame: Long) = (4 * frame + 1) * den * 1_000_000L / (4 * num)
-            suspend fun make(frame: Long): Bitmap? {
-                val pic = withContext(Threads.preview) {
-                    runCatching { s.frame(timeOf(frame), width.toUInt(), height.toUInt(), Motion.PLAYING) }.getOrNull()
-                } ?: return null
-                val b = pic.intoBitmap(buffers.take()) ?: return null
+            suspend fun make(frame: Long): FrameSlot? = withContext(Threads.preview) {
+                val at = timeOf(frame)
+                val clamped = if (endUs > 0L && at >= endUs) (endUs - 34_000L).coerceAtLeast(0L) else at
+                val pic = runCatching { s.frame(clamped, width.toUInt(), height.toUInt(), Motion.PLAYING) }.getOrNull()
+                    ?: return@withContext null
+                val b = pic.intoBitmap(buffers.take()) ?: return@withContext null
                 buffers.put(b)
-                return b
             }
             var shown = -1L
-            var ready: Bitmap? = null
+            var ready: FrameSlot? = null
             var readyFrame = -1L
             var frames = 0
             var skipped = 0L
+            var failures = 0
             var since = System.nanoTime()
             withContext(AndroidUiDispatcher.Main) {
                 while (isActive && vm.playing) {
@@ -384,8 +392,17 @@ private fun rememberFrames(vm: EditorViewModel, width: Int, height: Int): ImageB
                     val frame = frameAt(vm.playhead)
                     if (frame == shown) continue
                     if (shown >= 0 && frame > shown + 1) skipped += frame - shown - 1
-                    val b = (if (frame == readyFrame) ready else null) ?: make(frame) ?: break
-                    image = b.asImageBitmap()
+                    val slot = (if (frame == readyFrame) ready else null) ?: make(frame)
+                    ready = null
+                    readyFrame = -1L
+                    if (slot == null) {
+                        failures++
+                        if (failures >= 15) break
+                        continue
+                    }
+                    failures = 0
+                    vm.lastFrame = slot.bitmap
+                    image = slot.image
                     shown = frame
                     frames++
                     val now = System.nanoTime()
@@ -395,21 +412,30 @@ private fun rememberFrames(vm: EditorViewModel, width: Int, height: Int): ImageB
                         skipped = 0
                         since = now
                     }
-                    readyFrame = frame + 1
-                    ready = make(readyFrame) ?: break
+                    // Only decode the next frame ahead if playback has not already fallen behind and we are before EOF.
+                    val currentFrame = frameAt(vm.playhead)
+                    val nextFrame = frame + 1
+                    if (currentFrame <= frame && (endUs <= 0L || timeOf(nextFrame) < endUs)) {
+                        val nextSlot = make(nextFrame)
+                        if (nextSlot != null) {
+                            readyFrame = nextFrame
+                            ready = nextSlot
+                        }
+                    }
                 }
             }
         } else {
             suspend fun show(at: Long, motion: Motion) {
                 val started = System.nanoTime()
-                val pic = withContext(Threads.preview) {
-                    runCatching { s.frame(at, width.toUInt(), height.toUInt(), motion) }.getOrNull()
+                val slot = withContext(Threads.preview) {
+                    val pic = runCatching { s.frame(at, width.toUInt(), height.toUInt(), motion) }.getOrNull()
+                        ?: return@withContext null
+                    val b = pic.intoBitmap(buffers.take()) ?: return@withContext null
+                    buffers.put(b)
                 } ?: return
                 if (motion == Motion.SCRUBBING) meter.add(started)
-                val b = pic.intoBitmap(buffers.take()) ?: return
-                buffers.put(b)
-                vm.lastFrame = b
-                image = b.asImageBitmap()
+                vm.lastFrame = slot.bitmap
+                image = slot.image
             }
             var rest: Job? = null
             // every frame made is shown, and the next is made for wherever the playhead is by then:

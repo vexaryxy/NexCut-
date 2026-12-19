@@ -104,7 +104,37 @@ fn running() -> Option<Arc<Playback>> {
         .clone()
 }
 
-/// Hands the session's audible clips to the player, when it is running.
+static LAST_SYNC: std::sync::Mutex<Option<(PathBuf, u64)>> = std::sync::Mutex::new(None);
+
+fn specs_signature(specs: &[ClipSpec]) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    specs.len().hash(&mut hasher);
+    for spec in specs {
+        spec.path.hash(&mut hasher);
+        spec.audio_stream.hash(&mut hasher);
+        spec.start.to_bits().hash(&mut hasher);
+        spec.duration.to_bits().hash(&mut hasher);
+        spec.source_start.to_bits().hash(&mut hasher);
+        spec.volume.to_bits().hash(&mut hasher);
+        spec.volume_curve.len().hash(&mut hasher);
+        for key in &spec.volume_curve {
+            key.at.to_bits().hash(&mut hasher);
+            key.gain.to_bits().hash(&mut hasher);
+            for c in key.ease {
+                c.to_bits().hash(&mut hasher);
+            }
+        }
+        spec.fade_in.to_bits().hash(&mut hasher);
+        spec.fade_out.to_bits().hash(&mut hasher);
+        spec.speed.to_bits().hash(&mut hasher);
+        spec.preserve_pitch.hash(&mut hasher);
+        spec.chain.hash(&mut hasher);
+    }
+    hasher.finish()
+}
+
+/// Hands the session's audible clips to the player, skipping updates when nothing audible changed.
 pub(crate) fn sync(session: &Session) {
     let player = match running() {
         Some(player) => player,
@@ -115,9 +145,25 @@ pub(crate) fn sync(session: &Session) {
     };
     let specs = specs(session);
     let path = PathBuf::from(session.path());
-    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        player.set_clips(path, specs)
-    }));
+    let sig = specs_signature(&specs);
+    {
+        let last = LAST_SYNC
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some((prev_path, prev_sig)) = last.as_ref()
+            && *prev_path == path
+            && *prev_sig == sig
+        {
+            return;
+        }
+    }
+    let ok = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        player.set_clips(path.clone(), specs)
+    }))
+    .is_ok();
+    *LAST_SYNC
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner()) = if ok { Some((path, sig)) } else { None };
 }
 
 /// The clips a session makes audible, as the player takes them: through the
@@ -217,6 +263,9 @@ pub fn set_muted(muted: bool) {
 /// Lets the player go quiet with nothing loaded: the editor closed.
 #[uniffi::export]
 pub fn clear_playback() {
+    *LAST_SYNC
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
     if let Some(player) = running() {
         player.pause();
         player.set_clips(PathBuf::new(), Vec::new());

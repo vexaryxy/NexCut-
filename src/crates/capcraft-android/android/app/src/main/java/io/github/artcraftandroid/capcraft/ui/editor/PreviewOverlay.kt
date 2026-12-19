@@ -85,6 +85,9 @@ fun PreviewOverlay(vm: EditorViewModel, modifier: Modifier) {
             value = emptyList()
             return@produceState
         }
+        if (android.os.SystemClock.uptimeMillis() - vm.scrubbedAt < 150L) {
+            kotlinx.coroutines.delay(60L)
+        }
         value = withContext(Threads.commands) { runCatching { session.clipBoxes(playhead) }.getOrDefault(emptyList()) }
     }
     val selected = vm.selected

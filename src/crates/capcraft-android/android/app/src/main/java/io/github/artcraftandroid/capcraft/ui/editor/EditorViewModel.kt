@@ -174,6 +174,12 @@ class EditorViewModel(app: Application, val path: String) : AndroidViewModel(app
     @Volatile var lastFrame: android.graphics.Bitmap? = null
 
     private var saveJob: Job? = null
+    private var seekJob: Job? = null
+    @Volatile private var pendingSeekUs: Long? = null
+    private var playToken = 0L
+    private var playStartedAt = 0L
+    private var playStartUs = 0L
+    @Volatile private var closedCleanly = false
 
     fun open(incoming: List<Uri>, then: String? = null) {
         if (session != null) return
@@ -578,14 +584,26 @@ class EditorViewModel(app: Application, val path: String) : AndroidViewModel(app
         val end = timeline?.durationUs ?: 0L
         if (end <= 0) return
         val from = if (playhead >= end - 30_000) 0L else playhead
+        val token = ++playToken
+        pendingSeekUs = null
+        seekJob?.cancel()
         viewModelScope.launch {
-            withContext(Threads.commands) { runCatching { play(from) } }
-            playhead = from
-            playing = true
+            val started = withContext(Threads.commands) { runCatching { play(from) } }
+            if (token != playToken) {
+                runCatching { withContext(Threads.commands) { pause() } }
+                return@launch
+            }
+            started.onSuccess {
+                playhead = from
+                playStartUs = from
+                playStartedAt = android.os.SystemClock.uptimeMillis()
+                playing = true
+            }.onFailure { fail(it) }
         }
     }
 
     fun stop() {
+        playToken++
         playing = false
         viewModelScope.launch(Threads.commands) { runCatching { pause() } }
     }
@@ -594,14 +612,21 @@ class EditorViewModel(app: Application, val path: String) : AndroidViewModel(app
     fun tick() {
         if (!playing) return
         val t = positionUs()
+        val elapsed = android.os.SystemClock.uptimeMillis() - playStartedAt
         val end = timeline?.durationUs ?: 0L
+        // Ignore a momentary 0 from the audio backend while it seeks to playStartUs.
+        if (elapsed < 180L && playStartUs > 100_000L && t < playStartUs - 100_000L) {
+            return
+        }
         if (t >= end && end > 0) {
             playhead = end
             stop()
-        } else {
+            return
+        }
+        if (t >= 0L) {
             playhead = t
         }
-        if (!isPlaying() && playing) {
+        if (elapsed >= 250L && !isPlaying() && playing) {
             // the player stopped by itself (end of sound, an error)
             playing = false
         }
@@ -611,13 +636,22 @@ class EditorViewModel(app: Application, val path: String) : AndroidViewModel(app
     var scrubbedAt = 0L
         private set
 
-    /** Moves the playhead (scrubbing): playback stops, the player follows. */
+    /** Moves the playhead (scrubbing): playback stops, and audio seeks are coalesced so only the latest position runs. */
     fun scrub(to: Long) {
         scrubbedAt = android.os.SystemClock.uptimeMillis()
         if (playing) stop()
         val end = timeline?.durationUs ?: 0L
-        playhead = to.coerceIn(0L, end.coerceAtLeast(0L))
-        viewModelScope.launch(Threads.commands) { runCatching { seek(playhead) } }
+        val target = to.coerceIn(0L, end.coerceAtLeast(0L))
+        playhead = target
+        pendingSeekUs = target
+        if (seekJob?.isActive == true) return
+        seekJob = viewModelScope.launch(Threads.commands) {
+            while (true) {
+                val next = pendingSeekUs ?: break
+                pendingSeekUs = null
+                runCatching { seek(next) }
+            }
+        }
     }
 
     /** The export settings (the top bar's chip shows the resolution). */
@@ -1009,7 +1043,10 @@ class EditorViewModel(app: Application, val path: String) : AndroidViewModel(app
 
     /** Saves now and lets the player go; a project left with nothing on it is deleted. */
     suspend fun close() {
+        closedCleanly = true
         saveJob?.cancel()
+        seekJob?.cancel()
+        pendingSeekUs = null
         val empty = timeline?.rows?.all { it.clips.isEmpty() } ?: false
         withContext(Threads.commands) {
             runCatching { pause() }
@@ -1019,14 +1056,21 @@ class EditorViewModel(app: Application, val path: String) : AndroidViewModel(app
             } else {
                 runCatching { session?.save() }
             }
+            runCatching { io.github.artcraftandroid.capcraft.core.trimMemory() }
         }
     }
 
     override fun onCleared() {
         super.onCleared()
-        runCatching { session?.save() }
-        runCatching { clearPlayback() }
-        session?.destroy()
+        saveJob?.cancel()
+        seekJob?.cancel()
+        pendingSeekUs = null
+        if (!closedCleanly) {
+            runCatching { session?.save() }
+            runCatching { clearPlayback() }
+            runCatching { io.github.artcraftandroid.capcraft.core.trimMemory() }
+        }
+        runCatching { session?.destroy() }
     }
 
     class Factory(private val app: Application, private val path: String) : ViewModelProvider.Factory {

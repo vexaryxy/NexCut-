@@ -47,6 +47,14 @@ fn videos(session: &Session) -> Vec<(String, Video)> {
 /// Queues the copy of every video not in `seen`, then adds it there. A
 /// copy already written is adopted at once.
 pub(crate) fn see_to(session: &Session, seen: &mut HashSet<String>) {
+    let has_new = session
+        .project()
+        .media
+        .iter()
+        .any(|item| item.kind == MediaKind::Video && !item.placeholder && !seen.contains(&item.id));
+    if !has_new {
+        return;
+    }
     let project = Path::new(session.path());
     for (id, video) in videos(session) {
         if seen.insert(id) {

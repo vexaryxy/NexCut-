@@ -33,12 +33,18 @@ fun Picture.toBitmap(): Bitmap? = intoBitmap(null)
 fun Picture.intoBitmap(into: Bitmap?): Bitmap? {
     val w = width.toInt()
     val h = height.toInt()
-    if (w <= 0 || h <= 0 || rgba.size < w * h * 4) return null
+    if (w <= 0 || h <= 0) return null
+    val bytesNeeded = w.toLong() * h.toLong() * 4L
+    if (bytesNeeded > Int.MAX_VALUE || rgba.size.toLong() < bytesNeeded) return null
     val b = if (into != null && !into.isRecycled && into.isMutable && into.width == w && into.height == h) into
-    else Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    else runCatching { Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888) }.getOrNull() ?: return null
     // ARGB_8888 keeps its bytes in memory as R, G, B, A: the engine's order
-    b.copyPixelsFromBuffer(ByteBuffer.wrap(rgba, 0, w * h * 4))
-    return b
+    return try {
+        b.copyPixelsFromBuffer(ByteBuffer.wrap(rgba, 0, bytesNeeded.toInt()))
+        b
+    } catch (_: Throwable) {
+        null
+    }
 }
 
 /** Microseconds as the editor's clock shows them: 00:07, or 1:02:03 past an hour. */
