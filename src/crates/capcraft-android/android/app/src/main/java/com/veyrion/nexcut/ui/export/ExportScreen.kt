@@ -90,7 +90,6 @@ import com.veyrion.nexcut.ui.common.pressScale
 import com.veyrion.nexcut.ui.editor.EditorViewModel
 import com.veyrion.nexcut.ui.editor.exportKbps
 import com.veyrion.nexcut.ui.editor.exportResolutionOf
-import com.veyrion.nexcut.ui.editor.resolutionLabel
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -150,13 +149,6 @@ fun ExportScreen(vm: EditorViewModel, onClose: () -> Unit, onHome: () -> Unit) {
             }
             cover = picture
             val uri = picture?.let { withContext(Dispatchers.IO) { publishPhoto(context, it) } }
-            if (uri != null) {
-                com.veyrion.nexcut.account.NexCutEconomy.chargeTool(
-                    priceKey = "export:photo",
-                    chargeKey = "export:photo:$uri",
-                    label = "Guardar foto",
-                )
-            }
             stage = if (uri != null) Stage.Done(uri) else Stage.Failed("No se pudo guardar la foto.")
             return@LaunchedEffect
         }
@@ -185,14 +177,6 @@ fun ExportScreen(vm: EditorViewModel, onClose: () -> Unit, onHome: () -> Unit) {
                 scope.launch {
                     val file = File(path)
                     val uri = withContext(Dispatchers.IO) { if (gif) publishGif(appContext, file) else publish(appContext, file) }
-                    val priceKey = com.veyrion.nexcut.account.NexCutEconomy.exportPriceKey(isGif = gif, isPhoto = false, resolution = res)
-                    val label = if (gif) "Exportar GIF" else "Exportar vídeo ${resolutionLabel(res)}"
-                    com.veyrion.nexcut.account.NexCutEconomy.chargeTool(
-                        priceKey = priceKey,
-                        chargeKey = "export:${file.name}",
-                        label = label,
-                    )
-                    com.veyrion.nexcut.account.NexCutEconomy.trackAction("video_exported", file.name, eventId = file.name)
                     ExportService.finish(appContext, if (gif) "Guardado en Imágenes" else "Guardado en tu dispositivo")
                     stage = Stage.Done(uri)
                 }
@@ -465,17 +449,8 @@ fun ExportScreen(vm: EditorViewModel, onClose: () -> Unit, onHome: () -> Unit) {
                                 }
                                 Spacer(Modifier.height(26.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-                                    val sharePrice = com.veyrion.nexcut.account.NexCutEconomy.priceOf("export:share")
-                                    ShareTarget(LucideIcons.Share2, "Compartir ($sharePrice NC)") {
-                                        st.uri?.let { uri ->
-                                            com.veyrion.nexcut.account.NexCutEconomy.chargeAndRun(
-                                                priceKey = "export:share",
-                                                chargeKey = "share:$uri",
-                                                label = "Compartir exportación",
-                                            ) {
-                                                share(context, uri)
-                                            }
-                                        }
+                                    ShareTarget(LucideIcons.Share2, "Compartir") {
+                                        st.uri?.let { uri -> share(context, uri) }
                                     }
                                     ShareTarget(LucideIcons.ExternalLink, "Abrir") { st.uri?.let { open(context, it, vm.exportGif, vm.exportPhoto) } }
                                 }
@@ -627,7 +602,6 @@ private fun publish(context: Context, file: File): Uri? = runCatching {
 }.getOrNull()
 
 private fun share(context: Context, uri: Uri) {
-    com.veyrion.nexcut.account.NexCutEconomy.trackAction("project_shared", uri.lastPathSegment, eventId = uri.toString())
     val send = Intent(Intent.ACTION_SEND).apply {
         type = context.contentResolver.getType(uri) ?: "video/mp4"
         putExtra(Intent.EXTRA_STREAM, uri)

@@ -82,7 +82,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.BLACK),
         )
         super.onCreate(savedInstanceState)
-        com.veyrion.nexcut.account.NexCutEconomy.init(applicationContext)
+        com.veyrion.nexcut.account.NexCutAuth.init(applicationContext)
         shared.value = sharedUris(intent)
         val app = application as NexCutApplication
         setContent {
@@ -103,7 +103,7 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     AnimatedVisibility(
-                        visible = r == null || !splashDone || !com.veyrion.nexcut.account.NexCutEconomy.ready,
+                        visible = r == null || !splashDone || !com.veyrion.nexcut.account.NexCutAuth.ready,
                         exit = fadeOut(animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing)),
                     ) {
                         NexCutSplash()
@@ -131,7 +131,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun App(shared: List<Uri>, consumeShared: () -> Unit) {
-    val signedIn = com.veyrion.nexcut.account.NexCutEconomy.isSignedIn
+    val signedIn = com.veyrion.nexcut.account.NexCutAuth.isSignedIn
     var screen by remember { mutableStateOf<Screen>(Screen.Home) }
     Box(Modifier.fillMaxSize().background(Palette.Black)) {
         AnimatedContent(

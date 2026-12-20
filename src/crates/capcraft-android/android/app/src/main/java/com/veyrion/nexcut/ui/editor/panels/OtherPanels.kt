@@ -386,19 +386,7 @@ fun AnimationChoices(vm: EditorViewModel, clipId: String, fixedTab: Int? = null,
             }
             apply()
         }
-        if (name == null) {
-            applyChoice()
-            return
-        }
-        val chargeKey = "proj:${vm.path}:anim:${clip.id}:$tab:$name"
-        com.veyrion.nexcut.account.NexCutEconomy.chargeAndRun(
-            priceKey = "mod:animation",
-            chargeKey = chargeKey,
-            label = "Animación: $name",
-            onError = { vm.message = it },
-        ) {
-            applyChoice()
-        }
+        applyChoice()
     }
 
     // in the text panel's tab the bar is drawn here, with its own search and bookmark
@@ -440,14 +428,11 @@ fun AnimationChoices(vm: EditorViewModel, clipId: String, fixedTab: Int? = null,
                 }
             } else {
                 val a = list[i - none]
-                val animChargeKey = "proj:${vm.path}:anim:${clip.id}:$tab:${a.name}"
                 GridTile(
                     a.name,
                     current?.name == a.name,
                     onClick = { choose(a.name) },
                     onLongClick = { vm.message = if (Favorites.toggle(context, "animation", keyOf(a))) "Added to favorites" else "Removed from favorites" },
-                    price = com.veyrion.nexcut.account.NexCutEconomy.priceOf("mod:animation"),
-                    paid = com.veyrion.nexcut.account.NexCutEconomy.isCharged(animChargeKey),
                 ) {
                     AnimGlyph(a, playing = true, picture = picture, modifier = Modifier.fillMaxSize())
                     if (keyOf(a) in keptSet) {

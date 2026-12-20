@@ -128,14 +128,12 @@ fun EditorScreen(path: String, incoming: List<Uri>, then: String? = null, close:
         }
     }
 
-    var confirmExport by remember { mutableStateOf(false) }
-
     fun export() {
         vm.stop()
         if ((vm.timeline?.durationUs ?: 0L) <= 0L) {
             vm.message = "Añade contenido primero"
         } else {
-            confirmExport = true
+            exporting = true
         }
     }
 
@@ -201,28 +199,6 @@ fun EditorScreen(path: String, incoming: List<Uri>, then: String? = null, close:
         vm.busy?.let { Busy(it) }
         if (exporting) {
             ExportScreen(vm, onClose = { exporting = false }, onHome = { exporting = false; leave() })
-        }
-        if (confirmExport) {
-            val res = exportResolutionOf(vm)
-            val priceKey = com.veyrion.nexcut.account.NexCutEconomy.exportPriceKey(vm.exportGif, vm.exportPhoto, res)
-            val price = com.veyrion.nexcut.account.NexCutEconomy.priceOf(priceKey)
-            val targetLabel = when {
-                vm.exportPhoto -> "Guardar foto"
-                vm.exportGif -> "Exportar GIF"
-                else -> "Exportar vídeo ${resolutionLabel(res)}"
-            }
-            com.veyrion.nexcut.account.ConfirmChargeDialog(
-                title = targetLabel,
-                price = price,
-                balance = com.veyrion.nexcut.account.NexCutEconomy.balance,
-                subtitle = "Solo se descontará si la exportación finaliza correctamente",
-                confirmLabel = "Exportar ($price NC)",
-                onDismiss = { confirmExport = false },
-                onConfirm = {
-                    confirmExport = false
-                    exporting = true
-                },
-            )
         }
         Toast(vm.message, bottom = with(density) { belowPreview.toDp() } + 28.dp) { vm.message = null }
     }
@@ -309,10 +285,6 @@ private fun TopBar(vm: EditorViewModel, onClose: () -> Unit, onExport: () -> Uni
             Glyph(MaterialIcons.ArrowDropDown, Palette.Gold, size = 18.dp)
         }
         Spacer(Modifier.width(8.dp))
-        val expRes = exportResolutionOf(vm)
-        val expPrice = com.veyrion.nexcut.account.NexCutEconomy.priceOf(
-            com.veyrion.nexcut.account.NexCutEconomy.exportPriceKey(vm.exportGif, vm.exportPhoto, expRes),
-        )
         val expShape = RoundedCornerShape(10.dp)
         Row(
             Modifier
@@ -325,22 +297,10 @@ private fun TopBar(vm: EditorViewModel, onClose: () -> Unit, onExport: () -> Uni
                 )
                 .border(0.6.dp, Color(0xFFFFF3C4).copy(alpha = 0.55f), expShape)
                 .clickable(onClick = onExport)
-                .padding(start = 10.dp, end = 7.dp),
+                .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             Text("Exportar", style = Type.BodyStrong.copy(color = Palette.OnAccent, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold))
-            Row(
-                Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(Color(0x2E141005))
-                    .padding(horizontal = 5.dp, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-                com.veyrion.nexcut.account.NexCoinMark(size = 10.dp)
-                Text("$expPrice", style = Type.Tiny.copy(color = Palette.OnAccent, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold))
-            }
         }
     }
 }

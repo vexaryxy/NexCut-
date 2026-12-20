@@ -50,8 +50,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.veyrion.nexcut.account.CoinPriceBadge
-import com.veyrion.nexcut.account.NexCutEconomy
 import com.veyrion.nexcut.core.ClipView
 import com.veyrion.nexcut.core.RowKind
 import com.veyrion.nexcut.ui.Glyph
@@ -257,14 +255,7 @@ private fun ToolItem(vm: EditorViewModel, tool: Tool, width: androidx.compose.ui
         Box(Modifier.padding(horizontal = 6.dp).size(1.dp, 26.dp).background(Palette.HairlineStrong))
         return
     }
-    val free = tool.id == "deselect"
-    val priceKey = "tool:${tool.id}"
-    val price = if (free) 0 else NexCutEconomy.priceOf(priceKey)
-    val clipScope = vm.selectedClip?.id?.toString() ?: "project"
-    val chargeKey = "proj:${vm.path}:$priceKey:$clipScope"
-    val paid = !free && NexCutEconomy.isCharged(chargeKey)
     val tint = if (tool.enabled) Palette.DockText else Palette.Disabled
-    val iconTint = if (!tool.enabled) Palette.Disabled else if (paid) Palette.Gold else Palette.DockText
 
     Column(
         Modifier
@@ -272,26 +263,13 @@ private fun ToolItem(vm: EditorViewModel, tool: Tool, width: androidx.compose.ui
             .fillMaxHeight()
             .padding(horizontal = 2.dp, vertical = 4.dp)
             .clip(RoundedCornerShape(12.dp))
-            .clickable(enabled = tool.enabled) {
-                if (free || paid) {
-                    tool.action()
-                } else {
-                    NexCutEconomy.chargeAndRun(
-                        priceKey = priceKey,
-                        chargeKey = chargeKey,
-                        label = "Herramienta: ${tool.label}",
-                        onError = { vm.message = it },
-                    ) {
-                        tool.action()
-                    }
-                }
-            }
+            .clickable(enabled = tool.enabled, onClick = tool.action)
             .padding(vertical = 3.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Glyph(tool.icon, iconTint, size = 19.dp)
-        Spacer(Modifier.height(3.dp))
+        Glyph(tool.icon, tint, size = 19.dp)
+        Spacer(Modifier.height(4.dp))
         Text(
             tool.label,
             style = Type.DockLabel.copy(color = tint, textAlign = TextAlign.Center, fontSize = 9.5.sp),
@@ -299,10 +277,6 @@ private fun ToolItem(vm: EditorViewModel, tool: Tool, width: androidx.compose.ui
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 2.dp),
         )
-        if (!free) {
-            Spacer(Modifier.height(2.dp))
-            CoinPriceBadge(price = price, compact = true, paid = paid)
-        }
     }
 }
 
@@ -743,8 +717,6 @@ fun ToolSearch(vm: EditorViewModel, onClose: () -> Unit) {
                                 val seconds = com.veyrion.nexcut.ui.editor.panels.soundFxSeconds(name) ?: 0.0
                                 Text("00:%02d".format(kotlin.math.ceil(seconds).toInt()), style = Type.Small.copy(fontSize = 12.sp, color = Palette.TextSecondary))
                             }
-                            CoinPriceBadge(price = NexCutEconomy.priceOf("mod:soundfx"), compact = true)
-                            Spacer(Modifier.width(8.dp))
                             Box(
                                 Modifier
                                     .size(34.dp)
@@ -752,11 +724,8 @@ fun ToolSearch(vm: EditorViewModel, onClose: () -> Unit) {
                                     .background(Palette.AccentSoft)
                                     .border(0.75.dp, Palette.Accent.copy(alpha = 0.48f), CircleShape)
                                     .clickable {
-                                        val key = "proj:${vm.path}:soundfx:${name}"
-                                        NexCutEconomy.chargeAndRun("mod:soundfx", key, "Sonido: $name", onError = { vm.message = it }) {
-                                            com.veyrion.nexcut.ui.editor.panels.addSoundFx(vm, name, scope)
-                                            onClose()
-                                        }
+                                        com.veyrion.nexcut.ui.editor.panels.addSoundFx(vm, name, scope)
+                                        onClose()
                                     },
                                 contentAlignment = Alignment.Center,
                             ) { Glyph(LucideIcons.Plus, Palette.Gold, size = 17.dp, description = "Añadir $name") }

@@ -157,11 +157,7 @@ class EditorViewModel(app: Application, val path: String) : AndroidViewModel(app
     var panel: Panel?
         get() = _panel.value
         set(value) {
-            val previous = _panel.value
             _panel.value = value
-            if (value != null && previous?.let { it::class } != value::class) {
-                com.veyrion.nexcut.account.NexCutEconomy.trackAction("tool_used", value::class.simpleName)
-            }
         }
     var message: String? by mutableStateOf(null)
     /** A long operation in progress, shown over the editor ("Importing"). */

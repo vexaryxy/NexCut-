@@ -111,12 +111,6 @@ fun ExportSheet(vm: EditorViewModel, onExport: () -> Unit) {
                     .statusBarsPadding()
                     .padding(bottom = 18.dp),
             ) {
-                val curPriceKey = com.veyrion.nexcut.account.NexCutEconomy.exportPriceKey(
-                    isGif = vm.exportGif,
-                    isPhoto = vm.exportPhoto,
-                    resolution = exportResolutionOf(vm),
-                )
-                val curExportPrice = com.veyrion.nexcut.account.NexCutEconomy.priceOf(curPriceKey)
                 Row(
                     Modifier.fillMaxWidth().height(54.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -162,12 +156,10 @@ fun ExportSheet(vm: EditorViewModel, onExport: () -> Unit) {
                             )
                             .border(0.6.dp, Color(0xFFFFF3C4).copy(alpha = 0.55f), exportShape)
                             .clickable(interactionSource = exportSource, indication = null) { vm.exportSheet = false; onExport() }
-                            .padding(horizontal = 12.dp),
+                            .padding(horizontal = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Text("Exportar", style = Type.BodyStrong.copy(color = Palette.OnAccent, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold))
-                        com.veyrion.nexcut.account.CoinPriceBadge(price = curExportPrice, compact = true)
                     }
                     Spacer(Modifier.width(16.dp))
                 }
@@ -182,7 +174,7 @@ fun ExportSheet(vm: EditorViewModel, onExport: () -> Unit) {
                     }
                     Divider()
                     ExportSummaryPill(
-                        "Imagen en bucle · $curExportPrice NC al completar",
+                        "Imagen en bucle",
                         Modifier.align(Alignment.CenterHorizontally),
                     )
                     return@Column
@@ -195,7 +187,7 @@ fun ExportSheet(vm: EditorViewModel, onExport: () -> Unit) {
                 if (vm.exportPhoto) {
                     Divider()
                     ExportSummaryPill(
-                        "Fotograma actual como foto · $curExportPrice NC al guardar",
+                        "Fotograma actual como foto",
                         Modifier.align(Alignment.CenterHorizontally),
                     )
                     return@Column
@@ -216,7 +208,7 @@ fun ExportSheet(vm: EditorViewModel, onExport: () -> Unit) {
                 val kbps = exportKbps(vm, dims[0].toInt(), dims[1].toInt())
                 val mb = (kbps + 128) / 8.0 / 1000.0 * (t.durationUs / 1e6)
                 ExportSummaryPill(
-                    "~%s MB · $curExportPrice NC al completar".format(if (mb < 10) "%.1f".format(mb) else "${mb.roundToInt()}"),
+                    "~%s MB".format(if (mb < 10) "%.1f".format(mb) else "${mb.roundToInt()}"),
                     Modifier.align(Alignment.CenterHorizontally),
                 )
             }

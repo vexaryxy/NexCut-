@@ -228,21 +228,13 @@ fun StickersPanel(vm: EditorViewModel) {
         if (uri != null) vm.addStickerFrom(uri)
     }
     fun add(s: Sticker) {
-        val chargeKey = "proj:${vm.path}:sticker:${s.key}"
-        com.veyrion.nexcut.account.NexCutEconomy.chargeAndRun(
-            priceKey = "mod:sticker",
-            chargeKey = chargeKey,
-            label = "Sticker: ${s.words.substringBefore(' ')}",
-            onError = { vm.message = it },
-        ) {
-            s.figure?.let { figure ->
-                vm.addShape(figure, s.words.substringBefore(' ').replaceFirstChar { it.uppercase() })
-                return@chargeAndRun
-            }
-            scope.launch {
-                val file = withContext(Threads.thumbnails) { stickerFile(vm.path, s) }
-                if (file != null) vm.addSticker(file)
-            }
+        s.figure?.let { figure ->
+            vm.addShape(figure, s.words.substringBefore(' ').replaceFirstChar { it.uppercase() })
+            return
+        }
+        scope.launch {
+            val file = withContext(Threads.thumbnails) { stickerFile(vm.path, s) }
+            if (file != null) vm.addSticker(file)
         }
     }
     PanelFrame("Stickers", vm, tall = true, titleOnTop = true, header = { SearchField(query, { query = it }, "Search stickers") }) {
@@ -306,12 +298,6 @@ fun StickersPanel(vm: EditorViewModel) {
                     }
                     picture?.let { Image(it.asImageBitmap(), contentDescription = s.words, modifier = Modifier.fillMaxSize().padding(10.dp)) }
                 }
-                com.veyrion.nexcut.account.CoinPriceBadge(
-                    price = com.veyrion.nexcut.account.NexCutEconomy.priceOf("mod:sticker"),
-                    compact = true,
-                    paid = com.veyrion.nexcut.account.NexCutEconomy.isCharged("proj:${vm.path}:sticker:${s.key}"),
-                    modifier = Modifier.align(Alignment.TopStart).padding(3.dp),
-                )
                 if (s.key in kept) {
                     Box(Modifier.align(Alignment.TopEnd).padding(4.dp).size(18.dp).clip(CircleShape).background(Color(0x99000000)), contentAlignment = Alignment.Center) {
                         Glyph(LucideIcons.Bookmark, Color.White, size = 11.dp)

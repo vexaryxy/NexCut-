@@ -478,22 +478,14 @@ fun SoundFxPanel(vm: EditorViewModel) {
     }
 
     fun add(fx: SoundFx) {
-        val chargeKey = "proj:${vm.path}:soundfx:${fx.name}"
-        com.veyrion.nexcut.account.NexCutEconomy.chargeAndRun(
-            priceKey = "mod:soundfx",
-            chargeKey = chargeKey,
-            label = "Efecto sonido: ${fx.name}",
-            onError = { vm.message = it },
-        ) {
-            scope.launch {
-                val file = withContext(Threads.thumbnails) {
-                    runCatching {
-                        val dir = File(vm.path, "media").apply { mkdirs() }
-                        File(dir, "${fx.name}.wav").also { if (!it.exists()) writeWav(it, render(fx)) }
-                    }.getOrNull()
-                }
-                if (file == null) vm.message = "No se pudo crear ese sonido" else placeFx(vm, file, fx.name)
+        scope.launch {
+            val file = withContext(Threads.thumbnails) {
+                runCatching {
+                    val dir = File(vm.path, "media").apply { mkdirs() }
+                    File(dir, "${fx.name}.wav").also { if (!it.exists()) writeWav(it, render(fx)) }
+                }.getOrNull()
             }
+            if (file == null) vm.message = "No se pudo crear ese sonido" else placeFx(vm, file, fx.name)
         }
     }
 
@@ -520,12 +512,6 @@ fun SoundFxPanel(vm: EditorViewModel) {
                         modifier = Modifier.weight(1f),
                     )
                     Text("00:%02d".format(kotlin.math.ceil(fx.seconds).toInt()), style = Type.Small.copy(fontSize = 11.sp, color = Palette.TextSecondary))
-                    Spacer(Modifier.width(8.dp))
-                    com.veyrion.nexcut.account.CoinPriceBadge(
-                        price = com.veyrion.nexcut.account.NexCutEconomy.priceOf("mod:soundfx"),
-                        compact = true,
-                        paid = com.veyrion.nexcut.account.NexCutEconomy.isCharged("proj:${vm.path}:soundfx:${fx.name}"),
-                    )
                     Spacer(Modifier.width(8.dp))
                     Box(
                         Modifier.size(34.dp).clip(CircleShape).background(Color(0xFF3A3A3A)).clickable { add(fx) },
