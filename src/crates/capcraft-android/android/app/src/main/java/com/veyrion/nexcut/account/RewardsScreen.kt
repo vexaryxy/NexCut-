@@ -160,6 +160,11 @@ fun RewardsScreen(
                     }
                 }
 
+                RewardCodesCard(
+                    compact = false,
+                    onMessage = onMessage,
+                )
+
                 // 30-day milestone calendar
                 if (rewards != null) {
                     val calShape = RoundedCornerShape(Radii.Card)
@@ -246,6 +251,7 @@ fun RewardsScreen(
                         "weekly" to "Desafíos",
                         "event" to "Eventos",
                         "achievement" to "Logros",
+                        "codes" to "Códigos",
                         "history" to "Historial",
                     ).forEach { (k, label) ->
                         val active = section == k
@@ -268,7 +274,75 @@ fun RewardsScreen(
                     }
                 }
 
-                if (section == "history") {
+                if (section == "codes") {
+                    val codeHistory = NexCutEconomy.codeStatus?.history.orEmpty()
+                    if (codeHistory.isEmpty()) {
+                        Text(
+                            "Aún no has canjeado códigos de recompensa. Pulsa «Generar código» arriba para empezar.",
+                            style = Type.Small,
+                            modifier = Modifier.padding(12.dp),
+                        )
+                    } else {
+                        codeHistory.forEach { rec ->
+                            val s = RoundedCornerShape(Radii.Tile)
+                            val major = rec.rewardNc >= 10_000L
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(s)
+                                    .background(if (major) Color(0xFF1E1708) else Palette.SurfaceCard)
+                                    .border(
+                                        0.75.dp,
+                                        if (major) Palette.Gold.copy(alpha = 0.45f) else Palette.HairlineSubtle,
+                                        s,
+                                    )
+                                    .padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Text(
+                                            rec.code,
+                                            style = Type.BodyStrong.copy(
+                                                fontSize = 13.5.sp,
+                                                color = if (major) Palette.Gold else Color.White,
+                                                letterSpacing = 0.8.sp,
+                                            ),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        if (rec.isSpecial || rec.rewardNc >= 15_000L) {
+                                            Text(
+                                                "ESPECIAL",
+                                                style = Type.Tiny.copy(
+                                                    color = Palette.OnAccent,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 8.sp,
+                                                ),
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(4.dp))
+                                                    .background(Palette.Gold)
+                                                    .padding(horizontal = 5.dp, vertical = 1.dp),
+                                            )
+                                        }
+                                    }
+                                    val dateStr = (rec.redeemedAt ?: rec.createdAt).take(16).replace('T', ' ')
+                                    val cdStr = rec.cooldownDays?.let { " · Espera ${it}d" }.orEmpty()
+                                    Text("$dateStr$cdStr", style = Type.Caption)
+                                }
+                                Text(
+                                    "+${formatNc(rec.rewardNc)} NC",
+                                    style = Type.BodyStrong.copy(
+                                        color = if (major) Palette.Gold else Color(0xFF4ADE80),
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                } else if (section == "history") {
                     val txList = NexCutEconomy.transactions
                     if (txList.isEmpty()) {
                         Text("Aún no tienes movimientos registrados.", style = Type.Small, modifier = Modifier.padding(12.dp))

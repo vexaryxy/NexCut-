@@ -52,6 +52,11 @@ object NexCutEconomy {
     var transactions by mutableStateOf<List<CoinTransaction>>(emptyList())
         private set
 
+    var codeStatus by mutableStateOf<CodeStatus?>(null)
+        private set
+
+    var lastCodeRedeem by mutableStateOf<CodeRedeemResult?>(null)
+
     var adminStatus by mutableStateOf<AdminStatus?>(null)
         private set
 
@@ -109,6 +114,7 @@ object NexCutEconomy {
                         val ms = db.missions(savedToken)
                         val tx = db.transactions(savedToken)
                         val paid = db.chargedKeys(savedToken)
+                        val cs = runCatching { db.codeStatus(savedToken) }.getOrNull()
                         withContext(Dispatchers.Main) {
                             adminStatus = status
                             user = meResult.first
@@ -118,6 +124,7 @@ object NexCutEconomy {
                             chargedKeys = paid
                             missions = ms
                             transactions = tx
+                            codeStatus = cs
                         }
                     } else {
                         withContext(Dispatchers.Main) {
@@ -130,6 +137,7 @@ object NexCutEconomy {
                             rewards = null
                             missions = emptyList()
                             transactions = emptyList()
+                            codeStatus = null
                         }
                     }
                 } else {
@@ -138,6 +146,7 @@ object NexCutEconomy {
                         toolPriceItems = prices
                         toolPrices = priceMap
                         chargedKeys = emptySet()
+                        codeStatus = null
                     }
                 }
             }
@@ -178,7 +187,8 @@ object NexCutEconomy {
                 val m = db.missions(t)
                 val tx = db.transactions(t)
                 val paid = db.chargedKeys(t)
-                listOf(u, r, prices, m, tx, paid)
+                val cs = db.codeStatus(t)
+                listOf(u, r, prices, m, tx, paid, cs)
             }
         }.onSuccess { bundle ->
             @Suppress("UNCHECKED_CAST")
@@ -194,6 +204,7 @@ object NexCutEconomy {
             transactions = bundle[4] as List<CoinTransaction>
             @Suppress("UNCHECKED_CAST")
             chargedKeys = bundle[5] as Set<String>
+            codeStatus = bundle[6] as CodeStatus
         }.onFailure { err ->
             if (err is LocalEconomyException && err.statusCode == 401) {
                 saveToken(null)
@@ -202,6 +213,7 @@ object NexCutEconomy {
                 chargedKeys = emptySet()
                 missions = emptyList()
                 transactions = emptyList()
+                codeStatus = null
             }
         }
     }
@@ -264,6 +276,8 @@ object NexCutEconomy {
         chargedKeys = emptySet()
         missions = emptyList()
         transactions = emptyList()
+        codeStatus = null
+        lastCodeRedeem = null
         trackedToolsThisProcess.clear()
         if (!tok.isNullOrBlank() && db != null) {
             scope.launch { runCatching { db.logout(tok) } }
@@ -437,6 +451,67 @@ object NexCutEconomy {
             requireStore().adminUpdateSettings(token.orEmpty(), updates)
         }
     }
+
+    suspend fun refreshCodeStatus() {
+        val db = store ?: return
+        val tok = token ?: return
+        runCatching { withContext(Dispatchers.IO) { db.codeStatus(tok) } }
+            .onSuccess { codeStatus = it }
+    }
+
+    suspend fun generateCode(): Result<CodeStatus> {
+        val tok = token ?: return Result.failure(IllegalStateException("Inicia sesión para generar un código."))
+        busy = true
+        return runCatching {
+            val st = withContext(Dispatchers.IO) { requireStore().generateCode(tok) }
+            codeStatus = st
+            st
+        }.also { busy = false }
+    }
+
+    suspend fun redeemCode(rawCode: String): Result<CodeRedeemResult> {
+        val tok = token ?: return Result.failure(IllegalStateException("Inicia sesión para canjear un código."))
+        busy = true
+        return runCatching {
+            val res = withContext(Dispatchers.IO) { requireStore().redeemCode(tok, rawCode) }
+            user = user?.copy(balance = res.balance)
+            codeStatus = res.status
+            lastCodeRedeem = res
+            refreshTransactionsAndMissions()
+            lastNotice = "+${formatNc(res.rewardNc)} NC por código canjeado"
+            res
+        }.also { busy = false }
+    }
+
+    suspend fun adminCodeConfig(): CodeSystemConfig =
+        withContext(Dispatchers.IO) { requireStore().adminCodeConfig(token.orEmpty()) }
+
+    suspend fun adminUpdateCodeSettings(
+        normalChancePct: Int,
+        normalRewardNc: Long,
+        adminMinNc: Long,
+        cooldownMinDays: Int,
+        cooldownMaxDays: Int,
+    ) {
+        withContext(Dispatchers.IO) {
+            requireStore().adminUpdateCodeSettings(token.orEmpty(), normalChancePct, normalRewardNc, adminMinNc, cooldownMinDays, cooldownMaxDays)
+        }
+    }
+
+    suspend fun adminUpdateCodeTier(tierId: String, amountNc: Long, weight: Int, isActive: Boolean) {
+        withContext(Dispatchers.IO) {
+            requireStore().adminUpdateCodeTier(token.orEmpty(), tierId, amountNc, weight, isActive)
+        }
+    }
+
+    suspend fun adminCreateCodeTier(label: String, amountNc: Long, weight: Int, isSpecial: Boolean, adminOnly: Boolean) {
+        withContext(Dispatchers.IO) {
+            requireStore().adminCreateCodeTier(token.orEmpty(), label, amountNc, weight, isSpecial, adminOnly)
+        }
+    }
+
+    suspend fun adminRecentCodes(): List<AdminCodeHistoryItem> =
+        withContext(Dispatchers.IO) { requireStore().adminRecentCodes(token.orEmpty()) }
 
     suspend fun refreshLedgerAndMissions() = refreshTransactionsAndMissions()
 }

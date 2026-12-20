@@ -62,11 +62,15 @@ fun AdminPanelScreen(
     var users by remember { mutableStateOf<List<AdminUser>>(emptyList()) }
     var toolPrices by remember { mutableStateOf<List<ToolPrice>>(emptyList()) }
     var missions by remember { mutableStateOf<List<MissionItem>>(emptyList()) }
+    var codeConfig by remember { mutableStateOf<CodeSystemConfig?>(null) }
+    var recentCodes by remember { mutableStateOf<List<AdminCodeHistoryItem>>(emptyList()) }
     var search by remember { mutableStateOf("") }
     var priceFilter by remember { mutableStateOf("all") }
     var priceSearch by remember { mutableStateOf("") }
     var grantTarget by remember { mutableStateOf<AdminUser?>(null) }
     var priceTarget by remember { mutableStateOf<ToolPrice?>(null) }
+    var tierTarget by remember { mutableStateOf<CodeRewardTier?>(null) }
+    var showNewTier by remember { mutableStateOf(false) }
     var showNewMission by remember { mutableStateOf(false) }
     var showGiftAll by remember { mutableStateOf(false) }
     var resetResult by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -78,7 +82,9 @@ fun AdminPanelScreen(
                 val us = NexCutEconomy.adminUsers(search.trim())
                 val tp = NexCutEconomy.adminToolPrices()
                 val ms = NexCutEconomy.adminMissions()
-                listOf(ov, us, tp, ms)
+                val cc = NexCutEconomy.adminCodeConfig()
+                val rc = NexCutEconomy.adminRecentCodes()
+                listOf(ov, us, tp, ms, cc, rc)
             }.onSuccess { b ->
                 overview = b[0] as AdminOverview
                 @Suppress("UNCHECKED_CAST")
@@ -87,6 +93,9 @@ fun AdminPanelScreen(
                 toolPrices = b[2] as List<ToolPrice>
                 @Suppress("UNCHECKED_CAST")
                 missions = b[3] as List<MissionItem>
+                codeConfig = b[4] as CodeSystemConfig
+                @Suppress("UNCHECKED_CAST")
+                recentCodes = b[5] as List<AdminCodeHistoryItem>
             }.onFailure { onMessage(it.message ?: "Error al cargar el panel de administración.") }
         }
     }
@@ -148,6 +157,7 @@ fun AdminPanelScreen(
                 listOf(
                     "users" to "Usuarios",
                     "prices" to "Precios",
+                    "codes" to "Códigos",
                     "missions" to "Misiones y eventos",
                     "rewards" to "Recompensas",
                 ).forEach { (k, label) ->
@@ -270,6 +280,141 @@ fun AdminPanelScreen(
                         }
                     }
 
+                    "codes" -> {
+                        val cfg = codeConfig
+                        if (cfg != null) {
+                            CodeSystemSettingsEditor(
+                                config = cfg,
+                                onSave = { normalPct, normalNc, adminMinNc, cdMin, cdMax ->
+                                    scope.launch {
+                                        runCatching {
+                                            NexCutEconomy.adminUpdateCodeSettings(
+                                                normalChancePct = normalPct,
+                                                normalRewardNc = normalNc,
+                                                adminMinNc = adminMinNc,
+                                                cooldownMinDays = cdMin,
+                                                cooldownMaxDays = cdMax,
+                                            )
+                                        }.onSuccess {
+                                            reloadAll()
+                                            NexCutEconomy.refreshCodeStatus()
+                                            onMessage("Configuración de códigos guardada")
+                                        }.onFailure { onMessage(it.message ?: "Error al guardar configuración.") }
+                                    }
+                                },
+                            )
+
+                            PrimaryButton("Añadir nivel especial", Modifier.fillMaxWidth()) { showNewTier = true }
+
+                            Text(
+                                "NIVELES DE RECOMPENSA (10.000 NC+)",
+                                style = Type.Section,
+                                modifier = Modifier.padding(top = 4.dp, start = 4.dp),
+                            )
+                            cfg.tiers.forEach { tier ->
+                                val shape = RoundedCornerShape(Radii.Card)
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clip(shape)
+                                        .background(Palette.SurfaceCard)
+                                        .border(
+                                            0.75.dp,
+                                            if (tier.isActive) Palette.Gold.copy(alpha = 0.28f) else Palette.HairlineSubtle,
+                                            shape,
+                                        )
+                                        .padding(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            Text(tier.label, style = Type.BodyStrong)
+                                            if (tier.adminOnly) {
+                                                Text(
+                                                    "ADMIN",
+                                                    style = Type.Tiny.copy(
+                                                        color = Palette.OnAccent,
+                                                        fontWeight = FontWeight.Bold,
+                                                        fontSize = 8.sp,
+                                                    ),
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(4.dp))
+                                                        .background(Palette.Gold)
+                                                        .padding(horizontal = 4.dp, vertical = 1.dp),
+                                                )
+                                            }
+                                            if (!tier.isActive) {
+                                                Text(
+                                                    "PAUSADO",
+                                                    style = Type.Tiny.copy(color = Palette.Danger, fontSize = 8.sp),
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            "${formatNc(tier.amountNc)} NC · Peso: ${tier.weight}${if (tier.isSpecial) " · Especial" else ""}",
+                                            style = Type.Caption.copy(color = Palette.Gold),
+                                        )
+                                    }
+                                    SecondaryButton("Editar") { tierTarget = tier }
+                                }
+                            }
+                        }
+
+                        Text(
+                            "CÓDIGOS RECIENTES",
+                            style = Type.Section,
+                            modifier = Modifier.padding(top = 6.dp, start = 4.dp),
+                        )
+                        if (recentCodes.isEmpty()) {
+                            Text("Aún no se han generado códigos.", style = Type.Small, modifier = Modifier.padding(8.dp))
+                        } else {
+                            recentCodes.forEach { rc ->
+                                val shape = RoundedCornerShape(Radii.Tile)
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clip(shape)
+                                        .background(Palette.SurfaceCard)
+                                        .border(0.75.dp, Palette.HairlineSubtle, shape)
+                                        .padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            rc.code,
+                                            style = Type.BodyStrong.copy(
+                                                color = if (rc.rewardNc >= 10_000L) Palette.Gold else Color.White,
+                                                fontSize = 13.sp,
+                                            ),
+                                        )
+                                        Text(
+                                            "${rc.userEmail} · ${(rc.redeemedAt ?: rc.createdAt).take(16).replace('T', ' ')}",
+                                            style = Type.Caption,
+                                        )
+                                    }
+                                    Column(horizontalAlignment = Alignment.End) {
+                                        Text(
+                                            "+${formatNc(rc.rewardNc)} NC",
+                                            style = Type.BodyStrong.copy(
+                                                color = if (rc.status == "redeemed") Color(0xFF4ADE80) else Palette.TextSecondary,
+                                                fontSize = 12.5.sp,
+                                            ),
+                                        )
+                                        Text(
+                                            if (rc.status == "redeemed") "Canjeado" else "Activo",
+                                            style = Type.Tiny.copy(
+                                                color = if (rc.status == "redeemed") Palette.Accent else Palette.Gold,
+                                            ),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     "missions" -> {
                         PrimaryButton("Crear misión o evento", Modifier.fillMaxWidth()) { showNewMission = true }
                         missions.forEach { m ->
@@ -386,6 +531,39 @@ fun AdminPanelScreen(
                     NexCutEconomy.refreshSession()
                     onMessage("Misión/evento creado")
                 }.onFailure { onMessage(it.message ?: "Error al crear misión.") }
+            }
+        }
+    }
+
+    tierTarget?.let { tier ->
+        AdminEditTierDialog(
+            tier = tier,
+            onDismiss = { tierTarget = null },
+        ) { amountNc, weight, active ->
+            tierTarget = null
+            scope.launch {
+                runCatching {
+                    NexCutEconomy.adminUpdateCodeTier(tier.id, amountNc, weight, active)
+                }.onSuccess {
+                    reloadAll()
+                    onMessage("Nivel actualizado")
+                }.onFailure { onMessage(it.message ?: "Error al actualizar nivel.") }
+            }
+        }
+    }
+
+    if (showNewTier) {
+        AdminNewTierDialog(
+            onDismiss = { showNewTier = false },
+        ) { label, amountNc, weight, isSpecial, adminOnly ->
+            showNewTier = false
+            scope.launch {
+                runCatching {
+                    NexCutEconomy.adminCreateCodeTier(label, amountNc, weight, isSpecial, adminOnly)
+                }.onSuccess {
+                    reloadAll()
+                    onMessage("Nivel especial creado")
+                }.onFailure { onMessage(it.message ?: "Error al crear nivel.") }
             }
         }
     }
@@ -646,6 +824,176 @@ private fun AdminNewMissionDialog(onDismiss: () -> Unit, onCreate: (String, Stri
                     val r = reward.toLongOrNull() ?: return@PrimaryButton
                     val t = target.toIntOrNull()?.coerceAtLeast(1) ?: 1
                     if (title.trim().length >= 3) onCreate(title.trim(), desc.trim(), kind, actionKey, r, t)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CodeSystemSettingsEditor(
+    config: CodeSystemConfig,
+    onSave: (Int, Long, Long, Int, Int) -> Unit,
+) {
+    var normalPct by remember(config) { mutableStateOf(config.normalChancePct.toString()) }
+    var normalNc by remember(config) { mutableStateOf(config.normalRewardNc.toString()) }
+    var adminMinNc by remember(config) { mutableStateOf(config.adminMinRewardNc.toString()) }
+    var cdMin by remember(config) { mutableStateOf(config.cooldownMinDays.toString()) }
+    var cdMax by remember(config) { mutableStateOf(config.cooldownMaxDays.toString()) }
+
+    val bonusPct = (100 - (normalPct.toIntOrNull() ?: config.normalChancePct).coerceIn(0, 100)).coerceIn(0, 100)
+    val shape = RoundedCornerShape(Radii.Card)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Palette.SurfaceCard)
+            .border(0.75.dp, Palette.Gold.copy(alpha = 0.28f), shape)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text("Probabilidades y espera de códigos", style = Type.BodyStrong)
+        Text(
+            "Probabilidad actual: ${normalPct.ifEmpty { "0" }}% normal · $bonusPct% premio mayor (10.000 NC+)",
+            style = Type.Caption.copy(color = Palette.Gold),
+        )
+        SettingField("Probabilidad normal (%)", normalPct) { normalPct = it.take(3) }
+        SettingField("Recompensa normal (NC)", normalNc) { normalNc = it }
+        SettingField("Mínimo Admin (NC)", adminMinNc) { adminMinNc = it }
+        SettingField("Espera mínima (días)", cdMin) { cdMin = it.take(2) }
+        SettingField("Espera máxima (días)", cdMax) { cdMax = it.take(2) }
+        PrimaryButton("Guardar reglas", Modifier.fillMaxWidth()) {
+            val pct = (normalPct.toIntOrNull() ?: 90).coerceIn(0, 100)
+            val norm = (normalNc.toLongOrNull() ?: 5_000L).coerceAtLeast(100L)
+            val aMin = (adminMinNc.toLongOrNull() ?: 10_000L).coerceAtLeast(10_000L)
+            val minD = (cdMin.toIntOrNull() ?: 1).coerceIn(1, 30)
+            val maxD = (cdMax.toIntOrNull() ?: 10).coerceIn(minD, 60)
+            onSave(pct, norm, aMin, minD, maxD)
+        }
+    }
+}
+
+@Composable
+private fun AdminEditTierDialog(
+    tier: CodeRewardTier,
+    onDismiss: () -> Unit,
+    onSave: (Long, Int, Boolean) -> Unit,
+) {
+    var amount by remember(tier) { mutableStateOf(tier.amountNc.toString()) }
+    var weight by remember(tier) { mutableStateOf(tier.weight.toString()) }
+    var active by remember(tier) { mutableStateOf(tier.isActive) }
+
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        val shape = RoundedCornerShape(Radii.Dialog)
+        Column(
+            Modifier
+                .padding(22.dp)
+                .fillMaxWidth()
+                .widthIn(max = 360.dp)
+                .clip(shape)
+                .background(Palette.SurfaceElevated)
+                .border(0.75.dp, Palette.Gold.copy(alpha = 0.4f), shape)
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text("Editar nivel: ${tier.label}", style = Type.Title)
+            SettingField("Recompensa (NC)", amount) { amount = it }
+            SettingField("Peso relativo", weight) { weight = it.take(4) }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Palette.SurfaceCard)
+                    .clickable { active = !active }
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Estado del nivel", style = Type.Small.copy(color = Color.White), modifier = Modifier.weight(1f))
+                Text(
+                    if (active) "Activo" else "Pausado",
+                    style = Type.BodyStrong.copy(color = if (active) Color(0xFF4ADE80) else Palette.Danger, fontSize = 13.sp),
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SecondaryButton("Cancelar", Modifier.weight(1f), onClick = onDismiss)
+                PrimaryButton("Guardar", Modifier.weight(1f)) {
+                    val amt = (amount.toLongOrNull() ?: return@PrimaryButton).coerceAtLeast(10_000L)
+                    val w = (weight.toIntOrNull() ?: 1).coerceIn(1, 1000)
+                    onSave(amt, w, active)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AdminNewTierDialog(
+    onDismiss: () -> Unit,
+    onCreate: (String, Long, Int, Boolean, Boolean) -> Unit,
+) {
+    var label by remember { mutableStateOf("") }
+    var amount by remember { mutableStateOf("25000") }
+    var weight by remember { mutableStateOf("5") }
+    var isSpecial by remember { mutableStateOf(true) }
+    var adminOnly by remember { mutableStateOf(false) }
+
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        val shape = RoundedCornerShape(Radii.Dialog)
+        Column(
+            Modifier
+                .padding(22.dp)
+                .fillMaxWidth()
+                .widthIn(max = 380.dp)
+                .clip(shape)
+                .background(Palette.SurfaceElevated)
+                .border(0.75.dp, Palette.Gold.copy(alpha = 0.4f), shape)
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text("Nuevo nivel especial", style = Type.Title)
+            NexCutTextField(label, { label = it }, "Nombre (ej. Premio Diamante)")
+            SettingField("Cantidad (NC, mín. 10000)", amount) { amount = it }
+            SettingField("Peso relativo", weight) { weight = it.take(4) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(Radii.Pill))
+                        .background(if (isSpecial) Palette.Gold else Palette.SurfaceCard)
+                        .border(0.75.dp, if (isSpecial) Palette.Gold else Palette.HairlineSubtle, RoundedCornerShape(Radii.Pill))
+                        .clickable { isSpecial = !isSpecial }
+                        .padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        if (isSpecial) "Especial: Sí" else "Especial: No",
+                        style = Type.Tiny.copy(color = if (isSpecial) Palette.OnAccent else Palette.TextSecondary, fontWeight = FontWeight.Bold),
+                    )
+                }
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(Radii.Pill))
+                        .background(if (adminOnly) Palette.Accent else Palette.SurfaceCard)
+                        .border(0.75.dp, if (adminOnly) Palette.Accent else Palette.HairlineSubtle, RoundedCornerShape(Radii.Pill))
+                        .clickable { adminOnly = !adminOnly }
+                        .padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        if (adminOnly) "Solo Admin" else "Todos",
+                        style = Type.Tiny.copy(color = if (adminOnly) Palette.OnAccent else Palette.TextSecondary, fontWeight = FontWeight.Bold),
+                    )
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SecondaryButton("Cancelar", Modifier.weight(1f), onClick = onDismiss)
+                PrimaryButton("Crear", Modifier.weight(1f)) {
+                    val amt = (amount.toLongOrNull() ?: return@PrimaryButton).coerceAtLeast(10_000L)
+                    val w = (weight.toIntOrNull() ?: 1).coerceIn(1, 1000)
+                    if (label.trim().length >= 2) {
+                        onCreate(label.trim(), amt, w, isSpecial, adminOnly)
+                    }
                 }
             }
         }

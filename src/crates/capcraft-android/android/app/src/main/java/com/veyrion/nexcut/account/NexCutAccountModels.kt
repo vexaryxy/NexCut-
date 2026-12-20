@@ -99,6 +99,69 @@ data class ChargeResult(
     val label: String,
 )
 
+data class PromoCodeRecord(
+    val id: String,
+    val code: String,
+    val isSpecial: Boolean,
+    /** 0 while unredeemed so rewards cannot be inspected before redeeming. */
+    val rewardNc: Long,
+    val status: String,
+    val createdAt: String,
+    val redeemedAt: String? = null,
+    val cooldownDays: Int? = null,
+)
+
+data class CodeRewardTier(
+    val id: String,
+    val label: String,
+    val amountNc: Long,
+    val weight: Int,
+    val isSpecial: Boolean,
+    val adminOnly: Boolean,
+    val isActive: Boolean,
+)
+
+data class CodeSystemConfig(
+    val normalChancePct: Int,
+    val bonusChancePct: Int,
+    val normalRewardNc: Long,
+    val adminMinRewardNc: Long,
+    val cooldownMinDays: Int,
+    val cooldownMaxDays: Int,
+    val tiers: List<CodeRewardTier>,
+)
+
+data class CodeStatus(
+    val activeCode: PromoCodeRecord?,
+    val cooldownUntilMs: Long?,
+    val remainingMs: Long,
+    val cooldownDays: Int?,
+    val canGenerate: Boolean,
+    val canRedeem: Boolean,
+    val history: List<PromoCodeRecord>,
+)
+
+data class CodeRedeemResult(
+    val code: String,
+    val rewardNc: Long,
+    val isSpecial: Boolean,
+    val cooldownDays: Int,
+    val cooldownUntilMs: Long,
+    val balance: Long,
+    val status: CodeStatus,
+)
+
+data class AdminCodeHistoryItem(
+    val code: String,
+    val userName: String,
+    val userEmail: String,
+    val rewardNc: Long,
+    val isSpecial: Boolean,
+    val status: String,
+    val createdAt: String,
+    val redeemedAt: String?,
+)
+
 data class AdminOverview(
     val users: Int,
     val totalCoins: Long,

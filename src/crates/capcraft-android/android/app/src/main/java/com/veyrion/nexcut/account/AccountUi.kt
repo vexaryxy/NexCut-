@@ -925,7 +925,7 @@ private fun AuthForms(
                 NexCoinMark(size = 28.dp)
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    "Reclama 2.500 NC diarios, mantén tu racha y desbloquea recursos en la tienda interna.",
+                    "Reclama 2.500 NC diarios, mantén tu racha y usa tus monedas en cada herramienta y exportación.",
                     style = Type.Caption.copy(color = Palette.TextSecondary, lineHeight = 16.sp),
                     modifier = Modifier.weight(1f),
                 )
@@ -1042,6 +1042,11 @@ private fun SignedInAccountBody(
             label = if (user.canClaimDaily) "Reclamar 2.500 NC diarios" else "Recompensas y misiones",
             modifier = Modifier.fillMaxWidth(),
             onClick = onOpenRewards,
+        )
+
+        RewardCodesCard(
+            compact = false,
+            onMessage = { NexCutEconomy.lastNotice = it },
         )
 
         if (user.isAdmin) {

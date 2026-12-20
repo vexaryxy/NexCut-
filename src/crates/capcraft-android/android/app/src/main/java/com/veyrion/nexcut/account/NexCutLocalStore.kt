@@ -193,6 +193,47 @@ class NexCutLocalStore(context: Context) :
             )
             """.trimIndent(),
         )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS code_reward_tiers (
+                id TEXT PRIMARY KEY,
+                label TEXT NOT NULL,
+                amount_nc INTEGER NOT NULL CHECK (amount_nc >= 1),
+                weight INTEGER NOT NULL CHECK (weight >= 0),
+                is_special INTEGER NOT NULL DEFAULT 0,
+                admin_only INTEGER NOT NULL DEFAULT 0,
+                is_active INTEGER NOT NULL DEFAULT 1
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS reward_codes (
+                id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                code TEXT NOT NULL UNIQUE,
+                code_hash TEXT NOT NULL UNIQUE,
+                is_special INTEGER NOT NULL DEFAULT 0,
+                reward_nc INTEGER NOT NULL CHECK (reward_nc >= 1),
+                status TEXT NOT NULL DEFAULT 'generated',
+                created_at TEXT NOT NULL,
+                redeemed_at TEXT,
+                cooldown_days INTEGER,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS user_code_cooldowns (
+                user_id TEXT PRIMARY KEY,
+                cooldown_until_ms INTEGER NOT NULL,
+                cooldown_days INTEGER NOT NULL,
+                last_redeemed_at TEXT NOT NULL,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            )
+            """.trimIndent(),
+        )
         seedInitialData(db)
     }
 
@@ -215,6 +256,11 @@ class NexCutLocalStore(context: Context) :
             "daily_cap_project" to 5,
             "daily_cap_export" to 5,
             "daily_cap_share" to 5,
+            "code_normal_chance_pct" to 90,
+            "code_normal_reward_nc" to 5000,
+            "code_admin_min_nc" to 10000,
+            "code_cooldown_min_days" to 1,
+            "code_cooldown_max_days" to 10,
         )
         defaultSettings.forEach { (k, v) ->
             val cv = ContentValues().apply {
@@ -222,6 +268,28 @@ class NexCutLocalStore(context: Context) :
                 put("value", v)
             }
             db.insertWithOnConflict("settings", null, cv, SQLiteDatabase.CONFLICT_IGNORE)
+        }
+
+        val codeTiers = listOf(
+            CodeRewardTier("tier_10k", "Bono mayor 10.000 NC", 10_000L, 50, isSpecial = false, adminOnly = false, isActive = true),
+            CodeRewardTier("tier_15k", "Especial 15.000 NC", 15_000L, 25, isSpecial = true, adminOnly = false, isActive = true),
+            CodeRewardTier("tier_20k", "Especial 20.000 NC", 20_000L, 15, isSpecial = true, adminOnly = false, isActive = true),
+            CodeRewardTier("tier_30k", "Especial 30.000 NC", 30_000L, 7, isSpecial = true, adminOnly = false, isActive = true),
+            CodeRewardTier("tier_50k", "Especial 50.000 NC", 50_000L, 3, isSpecial = true, adminOnly = false, isActive = true),
+            CodeRewardTier("admin_75k", "Especial Admin 75.000 NC", 75_000L, 5, isSpecial = true, adminOnly = true, isActive = true),
+            CodeRewardTier("admin_100k", "Especial Admin 100.000 NC", 100_000L, 2, isSpecial = true, adminOnly = true, isActive = true),
+        )
+        codeTiers.forEach { t ->
+            val cv = ContentValues().apply {
+                put("id", t.id)
+                put("label", t.label)
+                put("amount_nc", t.amountNc)
+                put("weight", t.weight)
+                put("is_special", if (t.isSpecial) 1 else 0)
+                put("admin_only", if (t.adminOnly) 1 else 0)
+                put("is_active", if (t.isActive) 1 else 0)
+            }
+            db.insertWithOnConflict("code_reward_tiers", null, cv, SQLiteDatabase.CONFLICT_IGNORE)
         }
 
         // Official admin account record created with NULL password_hash (configured once via first-run setup).
@@ -894,6 +962,341 @@ class NexCutLocalStore(context: Context) :
         }
     }
 
+    // ── Reward Codes System (CSPRNG, Single-Use, Per-User Random Cooldown) ──
+
+    fun codeStatus(token: String): CodeStatus {
+        val db = readableDatabase
+        val userId = requireUserId(db, token)
+        return loadCodeStatusLocked(db, userId)
+    }
+
+    fun generateCode(token: String): CodeStatus {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val userId = requireUserId(db, token)
+            val nowMs = System.currentTimeMillis()
+            val cd = loadCooldownLocked(db, userId)
+            if (cd != null && cd.first > nowMs) {
+                throw LocalEconomyException(
+                    "Debes esperar a que termine tu cuenta regresiva para generar un nuevo código.",
+                    429,
+                )
+            }
+            // If the user already has an unredeemed code, keep returning it instead of stacking codes.
+            val hasActive = db.rawQuery(
+                "SELECT 1 FROM reward_codes WHERE user_id = ? AND status = 'generated' LIMIT 1",
+                arrayOf(userId),
+            ).use { it.moveToFirst() }
+            if (hasActive) {
+                val st = loadCodeStatusLocked(db, userId)
+                db.setTransactionSuccessful()
+                return st
+            }
+
+            // Identify admin strictly from DB role column (never from UI or email comparison).
+            val role = db.rawQuery("SELECT role FROM users WHERE id = ? LIMIT 1", arrayOf(userId)).use { c ->
+                if (c.moveToFirst()) c.getString(0) else "user"
+            }
+            val isAdmin = role == "admin"
+            val settings = loadSettingsLocked(db)
+            val (rewardNc, isSpecial) = rollCodeRewardLocked(db, isAdmin, settings)
+
+            var code: String
+            var codeHash: String
+            var attempts = 0
+            do {
+                code = buildRandomCode(isSpecial)
+                codeHash = sha256Hex(code)
+                val exists = db.rawQuery(
+                    "SELECT 1 FROM reward_codes WHERE code_hash = ? LIMIT 1",
+                    arrayOf(codeHash),
+                ).use { it.moveToFirst() }
+                attempts++
+            } while (exists && attempts < 20)
+            if (attempts >= 20) throw LocalEconomyException("No se pudo generar un código único. Intenta de nuevo.", 500)
+
+            val cv = ContentValues().apply {
+                put("id", "cod_${UUID.randomUUID().toString().replace("-", "").take(16)}")
+                put("user_id", userId)
+                put("code", code)
+                put("code_hash", codeHash)
+                put("is_special", if (isSpecial) 1 else 0)
+                put("reward_nc", rewardNc)
+                put("status", "generated")
+                put("created_at", nowIso())
+            }
+            db.insertOrThrow("reward_codes", null, cv)
+            val st = loadCodeStatusLocked(db, userId)
+            db.setTransactionSuccessful()
+            return st
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    fun redeemCode(token: String, rawCode: String): CodeRedeemResult {
+        val normalized = rawCode.trim().uppercase(Locale.US)
+        if (!CODE_REGEX.matches(normalized)) {
+            throw LocalEconomyException("Formato de código inválido. Usa el formato XXXX-XXXX-XXXX.")
+        }
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val userId = requireUserId(db, token)
+            val nowMs = System.currentTimeMillis()
+            val cd = loadCooldownLocked(db, userId)
+            if (cd != null && cd.first > nowMs) {
+                throw LocalEconomyException(
+                    "Tu cuenta aún está en tiempo de espera antes del próximo canje.",
+                    429,
+                )
+            }
+            val codeHash = sha256Hex(normalized)
+            val row = db.rawQuery(
+                """
+                SELECT id, user_id, reward_nc, is_special, status
+                FROM reward_codes
+                WHERE code_hash = ?
+                LIMIT 1
+                """.trimIndent(),
+                arrayOf(codeHash),
+            ).use { c ->
+                if (!c.moveToFirst()) throw LocalEconomyException("Código no encontrado o inválido.", 404)
+                CodeRow(
+                    id = c.getString(0),
+                    userId = c.getString(1),
+                    rewardNc = c.getLong(2),
+                    isSpecial = c.getInt(3) == 1,
+                    status = c.getString(4),
+                )
+            }
+            if (row.userId != userId) {
+                throw LocalEconomyException("Este código pertenece a otra cuenta.", 403)
+            }
+            if (row.status != "generated") {
+                throw LocalEconomyException("Este código ya fue canjeado.", 409)
+            }
+
+            // Re-check role-based floor atomically inside transaction.
+            val role = db.rawQuery("SELECT role FROM users WHERE id = ? LIMIT 1", arrayOf(userId)).use { c ->
+                if (c.moveToFirst()) c.getString(0) else "user"
+            }
+            val settings = loadSettingsLocked(db)
+            val adminMin = (settings["code_admin_min_nc"] ?: 10_000).coerceAtLeast(10_000).toLong()
+            val finalReward = if (role == "admin") maxOf(row.rewardNc, adminMin) else row.rewardNc
+            val finalSpecial = finalReward >= 10_000L
+
+            val minDays = (settings["code_cooldown_min_days"] ?: 1).coerceIn(1, 30)
+            val maxDays = (settings["code_cooldown_max_days"] ?: 10).coerceIn(minDays, 60)
+            val cooldownDays = minDays + random.nextInt(maxDays - minDays + 1)
+            val cooldownUntilMs = nowMs + cooldownDays.toLong() * 86_400_000L
+            val now = nowIso()
+
+            val updatedRows = db.update(
+                "reward_codes",
+                ContentValues().apply {
+                    put("status", "redeemed")
+                    put("redeemed_at", now)
+                    put("cooldown_days", cooldownDays)
+                    put("reward_nc", finalReward)
+                },
+                "id = ? AND status = 'generated'",
+                arrayOf(row.id),
+            )
+            if (updatedRows == 0) {
+                throw LocalEconomyException("Este código ya fue canjeado.", 409)
+            }
+
+            db.insertWithOnConflict(
+                "user_code_cooldowns",
+                null,
+                ContentValues().apply {
+                    put("user_id", userId)
+                    put("cooldown_until_ms", cooldownUntilMs)
+                    put("cooldown_days", cooldownDays)
+                    put("last_redeemed_at", now)
+                },
+                SQLiteDatabase.CONFLICT_REPLACE,
+            )
+
+            val newBalance = adjustBalanceLocked(
+                db = db,
+                userId = userId,
+                delta = finalReward,
+                kind = "code_reward",
+                description = if (finalReward >= 15_000L) {
+                    "Código especial canjeado: $normalized"
+                } else {
+                    "Código canjeado: $normalized"
+                },
+            )
+            val status = loadCodeStatusLocked(db, userId)
+            db.setTransactionSuccessful()
+            return CodeRedeemResult(
+                code = normalized,
+                rewardNc = finalReward,
+                isSpecial = finalSpecial,
+                cooldownDays = cooldownDays,
+                cooldownUntilMs = cooldownUntilMs,
+                balance = newBalance,
+                status = status,
+            )
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    private fun rollCodeRewardLocked(
+        db: SQLiteDatabase,
+        isAdmin: Boolean,
+        settings: Map<String, Int>,
+    ): Pair<Long, Boolean> {
+        val normalChance = (settings["code_normal_chance_pct"] ?: 90).coerceIn(0, 100)
+        val normalReward = (settings["code_normal_reward_nc"] ?: 5_000).coerceAtLeast(100).toLong()
+        val adminMin = (settings["code_admin_min_nc"] ?: 10_000).coerceAtLeast(10_000).toLong()
+
+        val allTiers = loadCodeTiersLocked(db).filter { it.isActive && it.weight > 0 }
+        if (isAdmin) {
+            val adminPool = allTiers.filter { it.amountNc >= adminMin }
+            val picked = weightedPick(adminPool)
+            if (picked != null) return picked.amountNc to picked.isSpecial
+            return adminMin to true
+        }
+
+        val roll = random.nextInt(100)
+        if (roll < normalChance) {
+            return normalReward to false
+        }
+        val bonusPool = allTiers.filter { !it.adminOnly && it.amountNc >= 10_000L }
+        val picked = weightedPick(bonusPool)
+        if (picked != null) return picked.amountNc to picked.isSpecial
+        return 10_000L to false
+    }
+
+    private fun weightedPick(pool: List<CodeRewardTier>): CodeRewardTier? {
+        val total = pool.sumOf { it.weight }
+        if (total <= 0) return null
+        var r = random.nextInt(total)
+        for (tier in pool) {
+            r -= tier.weight
+            if (r < 0) return tier
+        }
+        return pool.lastOrNull()
+    }
+
+    private fun buildRandomCode(isSpecial: Boolean): String {
+        fun chars(count: Int): String = buildString(count) {
+            repeat(count) { append(CODE_ALPHABET[random.nextInt(CODE_ALPHABET.length)]) }
+        }
+        return if (isSpecial) {
+            "NEXC-${chars(4)}-${chars(4)}"
+        } else {
+            "${chars(4)}-${chars(4)}-${chars(4)}"
+        }
+    }
+
+    private fun loadCooldownLocked(db: SQLiteDatabase, userId: String): Pair<Long, Int>? =
+        db.rawQuery(
+            "SELECT cooldown_until_ms, cooldown_days FROM user_code_cooldowns WHERE user_id = ? LIMIT 1",
+            arrayOf(userId),
+        ).use { c ->
+            if (c.moveToFirst()) c.getLong(0) to c.getInt(1) else null
+        }
+
+    private fun loadCodeTiersLocked(db: SQLiteDatabase): List<CodeRewardTier> {
+        val list = mutableListOf<CodeRewardTier>()
+        db.rawQuery(
+            """
+            SELECT id, label, amount_nc, weight, is_special, admin_only, is_active
+            FROM code_reward_tiers
+            ORDER BY admin_only ASC, amount_nc ASC
+            """.trimIndent(),
+            null,
+        ).use { c ->
+            while (c.moveToNext()) {
+                list.add(
+                    CodeRewardTier(
+                        id = c.getString(0),
+                        label = c.getString(1),
+                        amountNc = c.getLong(2),
+                        weight = c.getInt(3),
+                        isSpecial = c.getInt(4) == 1,
+                        adminOnly = c.getInt(5) == 1,
+                        isActive = c.getInt(6) == 1,
+                    ),
+                )
+            }
+        }
+        return list
+    }
+
+    private fun loadCodeStatusLocked(db: SQLiteDatabase, userId: String): CodeStatus {
+        val nowMs = System.currentTimeMillis()
+        val cd = loadCooldownLocked(db, userId)
+        val remaining = if (cd != null && cd.first > nowMs) cd.first - nowMs else 0L
+        val inCooldown = remaining > 0L
+
+        val active = db.rawQuery(
+            """
+            SELECT id, code, is_special, status, created_at
+            FROM reward_codes
+            WHERE user_id = ? AND status = 'generated'
+            ORDER BY created_at DESC LIMIT 1
+            """.trimIndent(),
+            arrayOf(userId),
+        ).use { c ->
+            if (c.moveToFirst()) {
+                // Intentionally keep rewardNc = 0 while unredeemed.
+                PromoCodeRecord(
+                    id = c.getString(0),
+                    code = c.getString(1),
+                    isSpecial = false,
+                    rewardNc = 0L,
+                    status = c.getString(3),
+                    createdAt = c.getString(4),
+                )
+            } else null
+        }
+
+        val history = mutableListOf<PromoCodeRecord>()
+        db.rawQuery(
+            """
+            SELECT id, code, is_special, reward_nc, status, created_at, redeemed_at, cooldown_days
+            FROM reward_codes
+            WHERE user_id = ? AND status = 'redeemed'
+            ORDER BY redeemed_at DESC
+            LIMIT 50
+            """.trimIndent(),
+            arrayOf(userId),
+        ).use { c ->
+            while (c.moveToNext()) {
+                history.add(
+                    PromoCodeRecord(
+                        id = c.getString(0),
+                        code = c.getString(1),
+                        isSpecial = c.getInt(2) == 1,
+                        rewardNc = c.getLong(3),
+                        status = c.getString(4),
+                        createdAt = c.getString(5),
+                        redeemedAt = if (c.isNull(6)) null else c.getString(6),
+                        cooldownDays = if (c.isNull(7)) null else c.getInt(7),
+                    ),
+                )
+            }
+        }
+
+        return CodeStatus(
+            activeCode = if (inCooldown) null else active,
+            cooldownUntilMs = if (inCooldown) cd?.first else null,
+            remainingMs = remaining,
+            cooldownDays = if (inCooldown) cd?.second else null,
+            canGenerate = !inCooldown,
+            canRedeem = !inCooldown,
+            history = history,
+        )
+    }
+
     fun transactions(token: String): List<CoinTransaction> {
         val db = readableDatabase
         val userId = requireUserId(db, token)
@@ -1056,6 +1459,143 @@ class NexCutLocalStore(context: Context) :
         } finally {
             db.endTransaction()
         }
+    }
+
+    fun adminCodeConfig(token: String): CodeSystemConfig {
+        val db = readableDatabase
+        requireAdmin(db, token)
+        val s = loadSettingsLocked(db)
+        val normalChance = (s["code_normal_chance_pct"] ?: 90).coerceIn(0, 100)
+        return CodeSystemConfig(
+            normalChancePct = normalChance,
+            bonusChancePct = 100 - normalChance,
+            normalRewardNc = (s["code_normal_reward_nc"] ?: 5_000).toLong(),
+            adminMinRewardNc = (s["code_admin_min_nc"] ?: 10_000).toLong(),
+            cooldownMinDays = (s["code_cooldown_min_days"] ?: 1).coerceIn(1, 30),
+            cooldownMaxDays = (s["code_cooldown_max_days"] ?: 10).coerceIn(1, 60),
+            tiers = loadCodeTiersLocked(db),
+        )
+    }
+
+    fun adminUpdateCodeSettings(
+        token: String,
+        normalChancePct: Int,
+        normalRewardNc: Long,
+        adminMinNc: Long,
+        cooldownMinDays: Int,
+        cooldownMaxDays: Int,
+    ) {
+        if (normalChancePct !in 0..100) throw LocalEconomyException("La probabilidad debe estar entre 0 % y 100 %.")
+        if (normalRewardNc < 100L) throw LocalEconomyException("La recompensa normal debe ser de al menos 100 NC.")
+        if (adminMinNc < 10_000L) throw LocalEconomyException("El mínimo para administrador es 10.000 NC.")
+        if (cooldownMinDays < 1 || cooldownMaxDays < cooldownMinDays || cooldownMaxDays > 60) {
+            throw LocalEconomyException("Rango de espera inválido (mínimo 1 día, máximo 60).")
+        }
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            requireAdmin(db, token)
+            mapOf(
+                "code_normal_chance_pct" to normalChancePct,
+                "code_normal_reward_nc" to normalRewardNc.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+                "code_admin_min_nc" to adminMinNc.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+                "code_cooldown_min_days" to cooldownMinDays,
+                "code_cooldown_max_days" to cooldownMaxDays,
+            ).forEach { (k, v) ->
+                db.insertWithOnConflict(
+                    "settings",
+                    null,
+                    ContentValues().apply { put("key", k); put("value", v) },
+                    SQLiteDatabase.CONFLICT_REPLACE,
+                )
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    fun adminUpdateCodeTier(token: String, tierId: String, amountNc: Long, weight: Int, isActive: Boolean) {
+        if (amountNc < 100L) throw LocalEconomyException("El importe debe ser de al menos 100 NC.")
+        if (weight < 0) throw LocalEconomyException("El peso de probabilidad no puede ser negativo.")
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            requireAdmin(db, token)
+            val rows = db.update(
+                "code_reward_tiers",
+                ContentValues().apply {
+                    put("amount_nc", amountNc)
+                    put("weight", weight)
+                    put("is_active", if (isActive) 1 else 0)
+                },
+                "id = ?",
+                arrayOf(tierId),
+            )
+            if (rows == 0) throw LocalEconomyException("Nivel de recompensa no encontrado.", 404)
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    fun adminCreateCodeTier(token: String, label: String, amountNc: Long, weight: Int, isSpecial: Boolean, adminOnly: Boolean) {
+        if (label.trim().length < 2) throw LocalEconomyException("Introduce un nombre válido.")
+        if (amountNc < 10_000L) throw LocalEconomyException("Los niveles especiales deben ser de al menos 10.000 NC.")
+        if (weight < 0) throw LocalEconomyException("Peso inválido.")
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            requireAdmin(db, token)
+            db.insertOrThrow(
+                "code_reward_tiers",
+                null,
+                ContentValues().apply {
+                    put("id", "tier_${UUID.randomUUID().toString().replace("-", "").take(10)}")
+                    put("label", label.trim().take(60))
+                    put("amount_nc", amountNc)
+                    put("weight", weight)
+                    put("is_special", if (isSpecial) 1 else 0)
+                    put("admin_only", if (adminOnly) 1 else 0)
+                    put("is_active", 1)
+                },
+            )
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    fun adminRecentCodes(token: String): List<AdminCodeHistoryItem> {
+        val db = readableDatabase
+        requireAdmin(db, token)
+        val list = mutableListOf<AdminCodeHistoryItem>()
+        db.rawQuery(
+            """
+            SELECT rc.code, u.name, u.email, rc.reward_nc, rc.is_special, rc.status, rc.created_at, rc.redeemed_at
+            FROM reward_codes rc
+            INNER JOIN users u ON u.id = rc.user_id
+            ORDER BY rc.created_at DESC
+            LIMIT 100
+            """.trimIndent(),
+            null,
+        ).use { c ->
+            while (c.moveToNext()) {
+                list.add(
+                    AdminCodeHistoryItem(
+                        code = c.getString(0),
+                        userName = c.getString(1),
+                        userEmail = c.getString(2),
+                        rewardNc = c.getLong(3),
+                        isSpecial = c.getInt(4) == 1,
+                        status = c.getString(5),
+                        createdAt = c.getString(6),
+                        redeemedAt = if (c.isNull(7)) null else c.getString(7),
+                    ),
+                )
+            }
+        }
+        return list
     }
 
     fun adminMissions(token: String): List<MissionItem> {
@@ -1476,11 +2016,21 @@ class NexCutLocalStore(context: Context) :
         val targetCount: Int,
     )
 
+    private data class CodeRow(
+        val id: String,
+        val userId: String,
+        val rewardNc: Long,
+        val isSpecial: Boolean,
+        val status: String,
+    )
+
     companion object {
         private const val DB_NAME = "nexcut_economy.db"
-        private const val DB_VERSION = 2
+        private const val DB_VERSION = 3
         private const val PBKDF2_ITERATIONS = 120_000
         private const val SESSION_TTL_MS = 30L * 24L * 60L * 60L * 1000L
+        private const val CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+        private val CODE_REGEX = Regex("^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$")
         const val ADMIN_EMAIL = "fedezyljx@gmail.com"
         const val ADMIN_NAME = "NEXCUT"
     }

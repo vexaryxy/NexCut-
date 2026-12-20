@@ -128,6 +128,7 @@ import com.veyrion.nexcut.account.CoinBalanceChip
 import com.veyrion.nexcut.account.CoinPriceBadge
 import com.veyrion.nexcut.account.ConfirmChargeDialog
 import com.veyrion.nexcut.account.NexCutEconomy
+import com.veyrion.nexcut.account.RewardCodesCard
 import com.veyrion.nexcut.account.RewardsScreen
 import com.veyrion.nexcut.account.StreakHeaderChip
 import com.veyrion.nexcut.account.formatNc
@@ -998,6 +999,12 @@ private fun EditTab(
             }
         }
         Spacer(Modifier.height(14.dp))
+        RewardCodesCard(
+            modifier = Modifier.padding(horizontal = 16.dp),
+            compact = true,
+            onMessage = { NexCutEconomy.lastNotice = it },
+        )
+        Spacer(Modifier.height(16.dp))
     }
 }
 
