@@ -48,9 +48,7 @@ import com.veyrion.nexcut.ui.Radii
 import com.veyrion.nexcut.ui.Type
 import com.veyrion.nexcut.ui.common.PrimaryButton
 import com.veyrion.nexcut.ui.common.SecondaryButton
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /** Native Admin Panel: users, NC grants, password reset codes, store pricing, missions, events, and global rewards. */
 @Composable
@@ -59,8 +57,6 @@ fun AdminPanelScreen(
     onMessage: (String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    val token = NexCutEconomy.token
-    val base = NexCutEconomy.apiBaseUrl
     var tab by remember { mutableStateOf("users") }
     var overview by remember { mutableStateOf<AdminOverview?>(null) }
     var users by remember { mutableStateOf<List<AdminUser>>(emptyList()) }
@@ -75,16 +71,13 @@ fun AdminPanelScreen(
     var resetResult by remember { mutableStateOf<Pair<String, String>?>(null) }
 
     fun reloadAll() {
-        val tok = token ?: return
         scope.launch {
             runCatching {
-                withContext(Dispatchers.IO) {
-                    val ov = NexCutApi.adminOverview(base, tok)
-                    val us = NexCutApi.adminUsers(base, tok, search.trim())
-                    val st = NexCutApi.adminStoreItems(base, tok)
-                    val ms = NexCutApi.adminMissions(base, tok)
-                    listOf(ov, us, st, ms)
-                }
+                val ov = NexCutEconomy.adminOverview()
+                val us = NexCutEconomy.adminUsers(search.trim())
+                val st = NexCutEconomy.adminStoreItems()
+                val ms = NexCutEconomy.adminMissions()
+                listOf(ov, us, st, ms)
             }.onSuccess { b ->
                 overview = b[0] as AdminOverview
                 @Suppress("UNCHECKED_CAST")
@@ -212,9 +205,8 @@ fun AdminPanelScreen(
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     PrimaryButton("Enviar NC", Modifier.weight(1f)) { grantTarget = u }
                                     SecondaryButton("Código clave", Modifier.weight(1f)) {
-                                        val tok = token ?: return@SecondaryButton
                                         scope.launch {
-                                            runCatching { withContext(Dispatchers.IO) { NexCutApi.adminGenerateResetCode(base, tok, u.id) } }
+                                            runCatching { NexCutEconomy.adminGenerateResetCode(u.id) }
                                                 .onSuccess { code -> resetResult = u.email to code }
                                                 .onFailure { onMessage(it.message ?: "Error al generar código.") }
                                         }
@@ -266,11 +258,11 @@ fun AdminPanelScreen(
                                     Text("${m.kind.uppercase()} · +${formatNc(m.rewardNc)} NC · Meta ${m.targetCount}", style = Type.Caption.copy(color = Palette.Gold))
                                 }
                                 SecondaryButton(if (m.isActive) "Pausar" else "Activar") {
-                                    val tok = token ?: return@SecondaryButton
                                     scope.launch {
-                                        runCatching { withContext(Dispatchers.IO) { NexCutApi.adminToggleMission(base, tok, m.id, !m.isActive) } }
+                                        runCatching { NexCutEconomy.adminToggleMission(m.id, !m.isActive) }
                                             .onSuccess {
                                                 reloadAll()
+                                                NexCutEconomy.refreshSession()
                                                 onMessage("Misión actualizada")
                                             }
                                             .onFailure { onMessage(it.message ?: "Error al actualizar.") }
@@ -285,9 +277,8 @@ fun AdminPanelScreen(
                         RewardSettingsEditor(
                             initial = s,
                             onSave = { map ->
-                                val tok = token ?: return@RewardSettingsEditor
                                 scope.launch {
-                                    runCatching { withContext(Dispatchers.IO) { NexCutApi.adminUpdateSettings(base, tok, map) } }
+                                    runCatching { NexCutEconomy.adminUpdateSettings(map) }
                                         .onSuccess {
                                             reloadAll()
                                             NexCutEconomy.refreshSession()
@@ -310,9 +301,8 @@ fun AdminPanelScreen(
             onDismiss = { grantTarget = null },
         ) { amount, reason ->
             grantTarget = null
-            val tok = token ?: return@AdminCoinDialog
             scope.launch {
-                runCatching { withContext(Dispatchers.IO) { NexCutApi.adminGrantCoins(base, tok, u.id, amount, reason) } }
+                runCatching { NexCutEconomy.adminGrantCoins(u.id, amount, reason) }
                     .onSuccess {
                         reloadAll()
                         NexCutEconomy.refreshSession()
@@ -329,9 +319,8 @@ fun AdminPanelScreen(
             onDismiss = { showGiftAll = false },
         ) { amount, reason ->
             showGiftAll = false
-            val tok = token ?: return@AdminCoinDialog
             scope.launch {
-                runCatching { withContext(Dispatchers.IO) { NexCutApi.adminGiftAll(base, tok, amount.coerceAtLeast(1), reason) } }
+                runCatching { NexCutEconomy.adminGiftAll(amount.coerceAtLeast(1), reason) }
                     .onSuccess { n ->
                         reloadAll()
                         NexCutEconomy.refreshSession()
@@ -345,9 +334,8 @@ fun AdminPanelScreen(
     priceTarget?.let { item ->
         AdminPriceDialog(item, onDismiss = { priceTarget = null }) { newPrice, active ->
             priceTarget = null
-            val tok = token ?: return@AdminPriceDialog
             scope.launch {
-                runCatching { withContext(Dispatchers.IO) { NexCutApi.adminUpdateStoreItem(base, tok, item.id, newPrice, active) } }
+                runCatching { NexCutEconomy.adminUpdateStoreItem(item.id, newPrice, active) }
                     .onSuccess {
                         reloadAll()
                         NexCutEconomy.refreshStorePublic()
@@ -361,12 +349,9 @@ fun AdminPanelScreen(
     if (showNewItem) {
         AdminNewStoreItemDialog(onDismiss = { showNewItem = false }) { cat, name, desc, price ->
             showNewItem = false
-            val tok = token ?: return@AdminNewStoreItemDialog
             scope.launch {
                 runCatching {
-                    withContext(Dispatchers.IO) {
-                        NexCutApi.adminCreateStoreItem(base, tok, cat, name, desc, price, featured = false)
-                    }
+                    NexCutEconomy.adminCreateStoreItem(cat, name, desc, price, featured = false)
                 }.onSuccess {
                     reloadAll()
                     NexCutEconomy.refreshStorePublic()
@@ -379,14 +364,12 @@ fun AdminPanelScreen(
     if (showNewMission) {
         AdminNewMissionDialog(onDismiss = { showNewMission = false }) { title, desc, kind, action, reward, target ->
             showNewMission = false
-            val tok = token ?: return@AdminNewMissionDialog
             scope.launch {
                 runCatching {
-                    withContext(Dispatchers.IO) {
-                        NexCutApi.adminCreateMission(base, tok, title, desc, kind, action, reward, target)
-                    }
+                    NexCutEconomy.adminCreateMission(title, desc, kind, action, reward, target)
                 }.onSuccess {
                     reloadAll()
+                    NexCutEconomy.refreshSession()
                     onMessage("Misión/evento creado")
                 }.onFailure { onMessage(it.message ?: "Error al crear misión.") }
             }

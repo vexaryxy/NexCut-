@@ -168,7 +168,7 @@ NEXCOINS es una moneda virtual interna de NEXCUT utilizada exclusivamente para d
 Las herramientas esenciales de edición de vídeo y foto en NEXCUT permanecen disponibles de forma gratuita.
 
 4. Integridad y seguridad
-Todas las recompensas, rachas diarias, misiones, compras e historial de saldo se validan desde el servidor. Cualquier intento de duplicación, manipulación o uso indebido puede resultar en el ajuste de saldo o suspensión de la cuenta.
+Todas las recompensas, rachas diarias, misiones, compras e historial de saldo se validan de forma segura dentro de la aplicación. Cualquier intento de duplicación, manipulación o uso indebido puede resultar en el ajuste de saldo o suspensión de la cuenta.
 
 5. Propiedad y licencia
 NEXCUT es desarrollado bajo la identidad de VEYRION (Copyright © 2026 VEYRION)."""

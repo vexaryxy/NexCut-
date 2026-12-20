@@ -2,10 +2,15 @@ package com.veyrion.nexcut.account
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,6 +23,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -41,22 +47,28 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.veyrion.nexcut.R
 import com.veyrion.nexcut.ui.Glyph
 import com.veyrion.nexcut.ui.LucideIcons
 import com.veyrion.nexcut.ui.Palette
@@ -118,7 +130,7 @@ fun FlameStreakMark(modifier: Modifier = Modifier, size: Dp = 16.dp, active: Boo
     }
 }
 
-/** Compact Home header chip showing the 🔥 daily streak. */
+/** Compact Home header chip showing the daily streak. */
 @Composable
 fun StreakHeaderChip(streakDays: Int, canClaim: Boolean, onClick: () -> Unit) {
     val src = remember { MutableInteractionSource() }
@@ -148,7 +160,7 @@ fun StreakHeaderChip(streakDays: Int, canClaim: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** Compact Home header pill showing current NEXCOINS balance (or "Entrar"). */
+/** Compact Home header pill showing current NEXCOINS balance. */
 @Composable
 fun CoinBalanceChip(balance: Long, signedIn: Boolean, onClick: () -> Unit) {
     val src = remember { MutableInteractionSource() }
@@ -182,20 +194,35 @@ internal fun NexCutTextField(
     modifier: Modifier = Modifier,
     secret: Boolean = false,
     keyboardType: KeyboardType = KeyboardType.Text,
+    imeAction: ImeAction = ImeAction.Next,
     singleLine: Boolean = true,
+    leadingIcon: ImageVector? = null,
 ) {
     var reveal by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(Radii.Input)
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(12.dp)
     Row(
         modifier
             .fillMaxWidth()
-            .height(if (singleLine) 48.dp else 92.dp)
+            .height(if (singleLine) 52.dp else 94.dp)
             .clip(shape)
-            .background(Palette.SurfaceDark)
-            .border(0.75.dp, Palette.HairlineStrong, shape)
+            .background(if (focused) Color(0xFF12161D) else Palette.SurfaceDark)
+            .border(
+                width = if (focused) 1.25.dp else 0.75.dp,
+                color = if (focused) Palette.Accent else Palette.HairlineStrong,
+                shape = shape,
+            )
             .padding(horizontal = 14.dp),
         verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
     ) {
+        if (leadingIcon != null) {
+            Glyph(
+                leadingIcon,
+                if (focused) Palette.Accent else Palette.TextTertiary,
+                size = 18.dp,
+            )
+            Spacer(Modifier.width(10.dp))
+        }
         Box(Modifier.weight(1f).padding(vertical = if (singleLine) 0.dp else 12.dp)) {
             if (value.isEmpty()) {
                 Text(placeholder, style = Type.Body.copy(color = Palette.TextTertiary))
@@ -207,8 +234,10 @@ internal fun NexCutTextField(
                 singleLine = singleLine,
                 cursorBrush = SolidColor(Palette.Accent),
                 visualTransformation = if (secret && !reveal) PasswordVisualTransformation() else VisualTransformation.None,
-                keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-                modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onFocusChanged { focused = it.isFocused },
             )
         }
         if (secret) {
@@ -227,6 +256,87 @@ internal fun NexCutTextField(
 
 private enum class AuthMode { LOGIN, REGISTER, FORGOT, RESET, ADMIN_SETUP }
 
+/**
+ * Full-screen entry gate displayed immediately after the splash when no session is active.
+ * Contains zero external links or server URL configuration; signing in or registering
+ * transitions automatically into HomeScreen.
+ */
+@Composable
+fun AuthGateScreen() {
+    val adminStatus = NexCutEconomy.adminStatus
+    LaunchedEffect(Unit) { NexCutEconomy.loadAdminStatus() }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Palette.Black),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        // Subtle ambient cyan glow at top
+        Canvas(Modifier.fillMaxSize()) {
+            val c = Offset(size.width * 0.5f, size.height * 0.14f)
+            drawCircle(
+                Brush.radialGradient(
+                    colors = listOf(Palette.Accent.copy(alpha = 0.15f), Color.Transparent),
+                    center = c,
+                    radius = size.width * 0.72f,
+                ),
+                radius = size.width * 0.72f,
+                center = c,
+            )
+        }
+
+        Column(
+            Modifier
+                .fillMaxSize()
+                .widthIn(max = 520.dp)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Spacer(Modifier.height(10.dp))
+            Image(
+                painter = painterResource(R.drawable.ic_launcher_foreground),
+                contentDescription = "NEXCUT",
+                modifier = Modifier.size(86.dp),
+            )
+            Text(
+                "NEXCUT",
+                style = Type.Display.copy(
+                    color = Color.White,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 5.sp,
+                ),
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Inicia sesión o regístrate para entrar al editor",
+                style = Type.Small.copy(color = Palette.TextSecondary, textAlign = TextAlign.Center),
+            )
+            Spacer(Modifier.height(22.dp))
+
+            AuthForms(
+                adminUnclaimed = adminStatus != null && !adminStatus.configured,
+                adminEmail = adminStatus?.email ?: NexCutLocalStore.ADMIN_EMAIL,
+                onSuccess = {
+                    // MainActivity automatically routes to HomeScreen when NexCutEconomy.isSignedIn becomes true.
+                },
+            )
+
+            Spacer(Modifier.height(22.dp))
+            Text(
+                "Copyright © 2026 VEYRION",
+                style = Type.Caption.copy(color = Palette.TextTertiary, textAlign = TextAlign.Center),
+            )
+            Spacer(Modifier.height(10.dp))
+        }
+    }
+}
+
 @Composable
 fun AccountScreen(
     onBack: () -> Unit,
@@ -234,10 +344,8 @@ fun AccountScreen(
     onOpenRewards: () -> Unit,
     onOpenAdmin: () -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
     val user = NexCutEconomy.user
     val adminStatus = NexCutEconomy.adminStatus
-    var serverDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         NexCutEconomy.loadAdminStatus()
@@ -247,8 +355,15 @@ fun AccountScreen(
     BackHandler(onBack = onBack)
 
     Box(Modifier.fillMaxSize().background(Palette.Black), contentAlignment = Alignment.TopCenter) {
-        Column(Modifier.fillMaxSize().widthIn(max = 600.dp).statusBarsPadding().navigationBarsPadding()) {
-            // Top bar
+        Column(
+            Modifier
+                .fillMaxSize()
+                .widthIn(max = 600.dp)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .imePadding(),
+        ) {
+            // Top bar (no server button or external links)
             Row(
                 Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -266,27 +381,21 @@ fun AccountScreen(
                 }
                 Spacer(Modifier.width(12.dp))
                 Text("Cuenta y NEXCOINS", style = Type.Title, modifier = Modifier.weight(1f))
-                Box(
-                    Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(Palette.SurfaceCard)
-                        .border(0.75.dp, Palette.HairlineSubtle, CircleShape)
-                        .clickable { serverDialog = true },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Glyph(LucideIcons.Settings, Palette.TextSecondary, size = 18.dp, description = "Servidor")
-                }
             }
 
             if (user == null) {
-                AuthForms(
-                    adminUnclaimed = adminStatus != null && !adminStatus.configured,
-                    adminEmail = adminStatus?.email ?: "fedezyljx@gmail.com",
-                    onSuccess = {
-                        scope.launch { NexCutEconomy.refreshSession() }
-                    },
-                )
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                ) {
+                    AuthForms(
+                        adminUnclaimed = adminStatus != null && !adminStatus.configured,
+                        adminEmail = adminStatus?.email ?: NexCutLocalStore.ADMIN_EMAIL,
+                        onSuccess = onBack,
+                    )
+                }
             } else {
                 SignedInAccountBody(
                     user = user,
@@ -297,10 +406,6 @@ fun AccountScreen(
                 )
             }
         }
-    }
-
-    if (serverDialog) {
-        ServerConfigDialog(onDismiss = { serverDialog = false })
     }
 }
 
@@ -321,45 +426,15 @@ private fun AuthForms(
     var feedback by remember { mutableStateOf<String?>(null) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 10.dp),
-    ) {
-        // Welcome card
-        val heroShape = RoundedCornerShape(Radii.Card)
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clip(heroShape)
-                .background(Brush.linearGradient(listOf(Color(0xFF10222A), Palette.SurfaceCard)))
-                .border(0.75.dp, Palette.Accent.copy(alpha = 0.25f), heroShape)
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            NexCoinMark(size = 40.dp)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text("Gana y usa NEXCOINS (NC)", style = Type.BodyStrong.copy(fontSize = 15.5.sp))
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    "Reclama 2.500 NC diarios, mantén tu racha y desbloquea recursos adicionales. La edición básica sigue siendo gratis.",
-                    style = Type.Small,
-                )
-            }
-        }
-
-        Spacer(Modifier.height(18.dp))
-
+    Column(Modifier.fillMaxWidth()) {
         // Login / Register segmented tabs
         if (mode == AuthMode.LOGIN || mode == AuthMode.REGISTER) {
-            val tabShape = RoundedCornerShape(Radii.Button)
+            val tabShape = RoundedCornerShape(12.dp)
             Row(
                 Modifier
                     .fillMaxWidth()
                     .clip(tabShape)
-                    .background(Palette.SurfaceCard)
+                    .background(Color(0xFF12141A))
                     .border(0.75.dp, Palette.HairlineSubtle, tabShape)
                     .padding(4.dp),
             ) {
@@ -368,7 +443,7 @@ private fun AuthForms(
                     Box(
                         Modifier
                             .weight(1f)
-                            .height(38.dp)
+                            .height(40.dp)
                             .clip(RoundedCornerShape(9.dp))
                             .background(if (active) Palette.Accent else Color.Transparent)
                             .clickable {
@@ -388,31 +463,64 @@ private fun AuthForms(
                     }
                 }
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(16.dp))
         }
 
-        AnimatedContent(targetState = mode, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "auth_mode") { cur ->
-            val cardShape = RoundedCornerShape(Radii.Card)
+        AnimatedContent(
+            targetState = mode,
+            transitionSpec = {
+                val forward = targetState.ordinal >= initialState.ordinal
+                (fadeIn(tween(180, easing = FastOutSlowInEasing)) +
+                    slideInHorizontally(tween(200, easing = FastOutSlowInEasing)) { if (forward) it / 10 else -it / 10 }) togetherWith
+                    (fadeOut(tween(140)) + slideOutHorizontally(tween(150)) { if (forward) -it / 12 else it / 12 })
+            },
+            label = "auth_mode",
+        ) { cur ->
+            val cardShape = RoundedCornerShape(18.dp)
             Column(
                 Modifier
                     .fillMaxWidth()
                     .clip(cardShape)
-                    .background(Palette.SurfaceCard)
-                    .border(0.75.dp, Palette.HairlineSubtle, cardShape)
-                    .padding(18.dp),
+                    .background(Color(0xFF101218))
+                    .border(0.75.dp, Color.White.copy(alpha = 0.09f), cardShape)
+                    .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 when (cur) {
                     AuthMode.LOGIN -> {
-                        Text("Bienvenido de nuevo", style = Type.Title)
-                        NexCutTextField(email, { email = it }, "Correo electrónico", keyboardType = KeyboardType.Email)
-                        NexCutTextField(password, { password = it }, "Contraseña", secret = true, keyboardType = KeyboardType.Password)
+                        Text("Bienvenido de nuevo", style = Type.Title.copy(fontSize = 19.sp))
+                        Text(
+                            "Accede a tu cuenta, tu saldo NEXCOINS y tu racha diaria.",
+                            style = Type.Small.copy(color = Palette.TextSecondary),
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        NexCutTextField(
+                            value = email,
+                            onValueChange = { email = it; errorMsg = null },
+                            placeholder = "Correo electrónico",
+                            keyboardType = KeyboardType.Email,
+                            leadingIcon = LucideIcons.UserRound,
+                        )
+                        NexCutTextField(
+                            value = password,
+                            onValueChange = { password = it; errorMsg = null },
+                            placeholder = "Contraseña",
+                            secret = true,
+                            keyboardType = KeyboardType.Password,
+                            imeAction = ImeAction.Done,
+                            leadingIcon = LucideIcons.Lock,
+                        )
+                        Spacer(Modifier.height(2.dp))
                         PrimaryButton(
                             label = if (NexCutEconomy.busy) "Entrando..." else "Iniciar sesión",
                             enabled = !NexCutEconomy.busy,
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().height(50.dp),
                         ) {
                             errorMsg = null
+                            if (email.trim().isEmpty() || password.isEmpty()) {
+                                errorMsg = "Completa tu correo y contraseña."
+                                return@PrimaryButton
+                            }
                             scope.launch {
                                 NexCutEconomy.login(email.trim(), password)
                                     .onSuccess { onSuccess() }
@@ -424,27 +532,52 @@ private fun AuthForms(
                             style = Type.Small.copy(color = Palette.Accent, fontWeight = FontWeight.Medium),
                             modifier = Modifier
                                 .align(Alignment.CenterHorizontally)
+                                .clip(RoundedCornerShape(8.dp))
                                 .clickable {
                                     mode = AuthMode.FORGOT
                                     errorMsg = null
                                     feedback = null
                                 }
-                                .padding(6.dp),
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
                         )
                     }
 
                     AuthMode.REGISTER -> {
-                        Text("Crear cuenta NEXCUT", style = Type.Title)
-                        NexCutTextField(name, { name = it }, "Nombre")
-                        NexCutTextField(email, { email = it }, "Correo electrónico", keyboardType = KeyboardType.Email)
-                        NexCutTextField(password, { password = it }, "Contraseña (mín. 8 caracteres)", secret = true, keyboardType = KeyboardType.Password)
+                        Text("Crear cuenta NEXCUT", style = Type.Title.copy(fontSize = 19.sp))
+                        Text(
+                            "Empieza con 2.500 NC diarios reclamables. La edición básica sigue siendo gratis.",
+                            style = Type.Small.copy(color = Palette.TextSecondary),
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        NexCutTextField(
+                            value = name,
+                            onValueChange = { name = it; errorMsg = null },
+                            placeholder = "Tu nombre",
+                            leadingIcon = LucideIcons.UserRound,
+                        )
+                        NexCutTextField(
+                            value = email,
+                            onValueChange = { email = it; errorMsg = null },
+                            placeholder = "Correo electrónico",
+                            keyboardType = KeyboardType.Email,
+                            leadingIcon = LucideIcons.FileText,
+                        )
+                        NexCutTextField(
+                            value = password,
+                            onValueChange = { password = it; errorMsg = null },
+                            placeholder = "Contraseña (mín. 8 caracteres)",
+                            secret = true,
+                            keyboardType = KeyboardType.Password,
+                            imeAction = ImeAction.Done,
+                            leadingIcon = LucideIcons.Lock,
+                        )
 
                         // Mandatory terms acceptance row
                         Row(
                             Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
-                                .clickable { acceptedTerms = !acceptedTerms }
+                                .clickable { acceptedTerms = !acceptedTerms; errorMsg = null }
                                 .padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -453,7 +586,11 @@ private fun AuthForms(
                                     .size(22.dp)
                                     .clip(RoundedCornerShape(6.dp))
                                     .background(if (acceptedTerms) Palette.Accent else Palette.SurfaceDark)
-                                    .border(1.dp, if (acceptedTerms) Palette.Accent else Palette.HairlineStrong, RoundedCornerShape(6.dp)),
+                                    .border(
+                                        1.dp,
+                                        if (acceptedTerms) Palette.Accent else Palette.HairlineStrong,
+                                        RoundedCornerShape(6.dp),
+                                    ),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 if (acceptedTerms) Glyph(LucideIcons.Check, Palette.OnAccent, size = 14.dp)
@@ -467,14 +604,18 @@ private fun AuthForms(
                             Text(
                                 "Ver",
                                 style = Type.Small.copy(color = Palette.Accent, fontWeight = FontWeight.SemiBold),
-                                modifier = Modifier.clickable { showTerms = true }.padding(horizontal = 6.dp, vertical = 2.dp),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable { showTerms = true }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
                             )
                         }
 
+                        Spacer(Modifier.height(2.dp))
                         PrimaryButton(
                             label = if (NexCutEconomy.busy) "Creando cuenta..." else "Crear cuenta",
                             enabled = !NexCutEconomy.busy && acceptedTerms,
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().height(50.dp),
                         ) {
                             errorMsg = null
                             scope.launch {
@@ -486,13 +627,20 @@ private fun AuthForms(
                     }
 
                     AuthMode.FORGOT -> {
-                        Text("Recuperar contraseña", style = Type.Title)
+                        Text("Recuperar contraseña", style = Type.Title.copy(fontSize = 19.sp))
                         Text(
-                            "Introduce tu correo electrónico para generar un código temporal de 6 dígitos.",
-                            style = Type.Small,
+                            "Introduce tu correo o solicita un código temporal de 6 dígitos al administrador desde el Panel Admin.",
+                            style = Type.Small.copy(color = Palette.TextSecondary),
                         )
-                        NexCutTextField(email, { email = it }, "Correo electrónico", keyboardType = KeyboardType.Email)
-                        PrimaryButton(label = "Solicitar código", modifier = Modifier.fillMaxWidth()) {
+                        NexCutTextField(
+                            value = email,
+                            onValueChange = { email = it; errorMsg = null },
+                            placeholder = "Correo electrónico",
+                            keyboardType = KeyboardType.Email,
+                            imeAction = ImeAction.Done,
+                            leadingIcon = LucideIcons.UserRound,
+                        )
+                        PrimaryButton(label = "Continuar con código", modifier = Modifier.fillMaxWidth().height(50.dp)) {
                             errorMsg = null
                             scope.launch {
                                 NexCutEconomy.forgotPassword(email.trim())
@@ -503,15 +651,39 @@ private fun AuthForms(
                                     .onFailure { errorMsg = it.message }
                             }
                         }
-                        SecondaryButton("Volver", Modifier.fillMaxWidth()) { mode = AuthMode.LOGIN }
+                        SecondaryButton("Volver", Modifier.fillMaxWidth()) {
+                            errorMsg = null
+                            feedback = null
+                            mode = AuthMode.LOGIN
+                        }
                     }
 
                     AuthMode.RESET -> {
-                        Text("Restablecer contraseña", style = Type.Title)
-                        NexCutTextField(email, { email = it }, "Correo electrónico", keyboardType = KeyboardType.Email)
-                        NexCutTextField(resetCode, { resetCode = it.filter(Char::isDigit).take(6) }, "Código de 6 dígitos", keyboardType = KeyboardType.Number)
-                        NexCutTextField(password, { password = it }, "Nueva contraseña (mín. 8 caracteres)", secret = true, keyboardType = KeyboardType.Password)
-                        PrimaryButton(label = "Cambiar contraseña", modifier = Modifier.fillMaxWidth()) {
+                        Text("Restablecer contraseña", style = Type.Title.copy(fontSize = 19.sp))
+                        NexCutTextField(
+                            value = email,
+                            onValueChange = { email = it; errorMsg = null },
+                            placeholder = "Correo electrónico",
+                            keyboardType = KeyboardType.Email,
+                            leadingIcon = LucideIcons.UserRound,
+                        )
+                        NexCutTextField(
+                            value = resetCode,
+                            onValueChange = { resetCode = it.filter(Char::isDigit).take(6); errorMsg = null },
+                            placeholder = "Código de 6 dígitos",
+                            keyboardType = KeyboardType.Number,
+                            leadingIcon = LucideIcons.Sparkles,
+                        )
+                        NexCutTextField(
+                            value = password,
+                            onValueChange = { password = it; errorMsg = null },
+                            placeholder = "Nueva contraseña (mín. 8 caracteres)",
+                            secret = true,
+                            keyboardType = KeyboardType.Password,
+                            imeAction = ImeAction.Done,
+                            leadingIcon = LucideIcons.Lock,
+                        )
+                        PrimaryButton(label = "Cambiar contraseña", modifier = Modifier.fillMaxWidth().height(50.dp)) {
                             errorMsg = null
                             scope.launch {
                                 NexCutEconomy.resetPassword(email.trim(), resetCode.trim(), password)
@@ -524,17 +696,33 @@ private fun AuthForms(
                                     .onFailure { errorMsg = it.message }
                             }
                         }
-                        SecondaryButton("Volver", Modifier.fillMaxWidth()) { mode = AuthMode.LOGIN }
+                        SecondaryButton("Volver", Modifier.fillMaxWidth()) {
+                            errorMsg = null
+                            feedback = null
+                            mode = AuthMode.LOGIN
+                        }
                     }
 
                     AuthMode.ADMIN_SETUP -> {
-                        Text("Configurar administrador", style = Type.Title)
+                        Text("Configurar administrador", style = Type.Title.copy(fontSize = 19.sp))
                         Text(
-                            "Define por única vez la contraseña de la cuenta oficial $adminEmail. Se almacena cifrada en el servidor.",
-                            style = Type.Small,
+                            "Define por única vez la contraseña de la cuenta oficial $adminEmail. Se almacena cifrada en este dispositivo.",
+                            style = Type.Small.copy(color = Palette.TextSecondary),
                         )
-                        NexCutTextField(password, { password = it }, "Contraseña de administrador (mín. 8)", secret = true, keyboardType = KeyboardType.Password)
-                        PrimaryButton(label = "Guardar y entrar como Admin", modifier = Modifier.fillMaxWidth()) {
+                        NexCutTextField(
+                            value = password,
+                            onValueChange = { password = it; errorMsg = null },
+                            placeholder = "Contraseña de administrador (mín. 8)",
+                            secret = true,
+                            keyboardType = KeyboardType.Password,
+                            imeAction = ImeAction.Done,
+                            leadingIcon = LucideIcons.Lock,
+                        )
+                        PrimaryButton(
+                            label = "Guardar y entrar como Admin",
+                            enabled = !NexCutEconomy.busy,
+                            modifier = Modifier.fillMaxWidth().height(50.dp),
+                        ) {
                             errorMsg = null
                             scope.launch {
                                 NexCutEconomy.setupAdmin(password)
@@ -542,21 +730,70 @@ private fun AuthForms(
                                     .onFailure { errorMsg = it.message }
                             }
                         }
-                        SecondaryButton("Cancelar", Modifier.fillMaxWidth()) { mode = AuthMode.LOGIN }
+                        SecondaryButton("Cancelar", Modifier.fillMaxWidth()) {
+                            errorMsg = null
+                            feedback = null
+                            mode = AuthMode.LOGIN
+                        }
                     }
                 }
 
-                errorMsg?.let {
-                    Text(it, style = Type.Small.copy(color = Palette.Danger))
+                errorMsg?.let { msg ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Palette.Danger.copy(alpha = 0.14f))
+                            .border(0.75.dp, Palette.Danger.copy(alpha = 0.38f), RoundedCornerShape(10.dp))
+                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Glyph(LucideIcons.CircleX, Palette.Danger, size = 16.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text(msg, style = Type.Small.copy(color = Palette.Danger))
+                    }
                 }
-                feedback?.let {
-                    Text(it, style = Type.Small.copy(color = Palette.Accent))
+                feedback?.let { msg ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Palette.Accent.copy(alpha = 0.12f))
+                            .border(0.75.dp, Palette.Accent.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Glyph(LucideIcons.CircleCheck, Palette.Accent, size = 16.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text(msg, style = Type.Small.copy(color = Palette.Accent))
+                    }
                 }
             }
         }
 
-        if (adminUnclaimed && mode == AuthMode.LOGIN) {
+        if (mode == AuthMode.LOGIN || mode == AuthMode.REGISTER) {
             Spacer(Modifier.height(14.dp))
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xFF10171D))
+                    .border(0.75.dp, Palette.Gold.copy(alpha = 0.25f), RoundedCornerShape(14.dp))
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                NexCoinMark(size = 28.dp)
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    "Reclama 2.500 NC diarios, mantén tu racha y desbloquea recursos en la tienda interna.",
+                    style = Type.Caption.copy(color = Palette.TextSecondary, lineHeight = 16.sp),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+
+        if (adminUnclaimed && mode == AuthMode.LOGIN) {
+            Spacer(Modifier.height(12.dp))
             SecondaryButton("Configurar contraseña inicial Admin", Modifier.fillMaxWidth()) {
                 password = ""
                 errorMsg = null
@@ -770,42 +1007,6 @@ private fun TermsDialog(onDismiss: () -> Unit) {
             }
             Spacer(Modifier.height(16.dp))
             PrimaryButton("Entendido", Modifier.fillMaxWidth(), onClick = onDismiss)
-        }
-    }
-}
-
-@Composable
-fun ServerConfigDialog(onDismiss: () -> Unit) {
-    var url by remember { mutableStateOf(NexCutEconomy.apiBaseUrl) }
-    var err by remember { mutableStateOf<String?>(null) }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        val shape = RoundedCornerShape(Radii.Dialog)
-        Column(
-            Modifier
-                .padding(24.dp)
-                .fillMaxWidth()
-                .widthIn(max = 380.dp)
-                .clip(shape)
-                .background(Palette.SurfaceElevated)
-                .border(0.75.dp, Palette.HairlineStrong, shape)
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text("Servidor NEXCUT", style = Type.Title)
-            Text(
-                "Dirección HTTPS del servidor que valida cuentas, compras, recompensas y saldos.",
-                style = Type.Small,
-            )
-            NexCutTextField(url, { url = it; err = null }, "https://nexcut.com", keyboardType = KeyboardType.Uri)
-            err?.let { Text(it, style = Type.Small.copy(color = Palette.Danger)) }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SecondaryButton("Cancelar", Modifier.weight(1f), onClick = onDismiss)
-                PrimaryButton("Guardar", Modifier.weight(1f)) {
-                    NexCutEconomy.updateServerUrl(url)
-                        .onSuccess { onDismiss() }
-                        .onFailure { err = it.message }
-                }
-            }
         }
     }
 }

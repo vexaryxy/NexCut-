@@ -101,7 +101,7 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     AnimatedVisibility(
-                        visible = r == null || !splashDone,
+                        visible = r == null || !splashDone || !com.veyrion.nexcut.account.NexCutEconomy.ready,
                         exit = fadeOut(animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing)),
                     ) {
                         NexCutSplash()
@@ -129,10 +129,11 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun App(shared: List<Uri>, consumeShared: () -> Unit) {
+    val signedIn = com.veyrion.nexcut.account.NexCutEconomy.isSignedIn
     var screen by remember { mutableStateOf<Screen>(Screen.Home) }
     Box(Modifier.fillMaxSize().background(Palette.Black)) {
         AnimatedContent(
-            targetState = screen,
+            targetState = if (!signedIn) null else screen,
             transitionSpec = {
                 (fadeIn(tween(240, easing = FastOutSlowInEasing)) + scaleIn(tween(240, easing = FastOutSlowInEasing), initialScale = 0.985f)) togetherWith
                     fadeOut(tween(180))
@@ -140,6 +141,7 @@ private fun App(shared: List<Uri>, consumeShared: () -> Unit) {
             label = "app_screen",
         ) { s ->
             when (s) {
+                null -> com.veyrion.nexcut.account.AuthGateScreen()
                 Screen.Home -> HomeScreen(
                     shared = shared,
                     consumeShared = consumeShared,

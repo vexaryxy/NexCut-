@@ -258,8 +258,6 @@ android {
         targetSdk = 36
         versionCode = appVersionCode
         versionName = appVersion
-        val apiBase = (providers.gradleProperty("nexcut.apiBase").orNull ?: "https://nexcut.com").trimEnd('/')
-        buildConfigField("String", "NEXCUT_API_BASE", "\"$apiBase\"")
         ndk { abiFilters.addAll(rustAbis) }
     }
 

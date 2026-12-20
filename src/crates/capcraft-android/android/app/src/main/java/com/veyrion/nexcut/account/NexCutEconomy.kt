@@ -5,7 +5,6 @@ import android.content.SharedPreferences
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.veyrion.nexcut.BuildConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -14,18 +13,19 @@ import kotlinx.coroutines.withContext
 
 /**
  * Process-wide reactive controller for the user's NEXCUT account, persistent session,
- * NEXCOINS balance, daily streak, store catalog, missions, transactions, and admin status.
+ * NEXCOINS balance, daily streak, store catalog, missions, transactions, and admin panel.
+ * Runs 100% locally on-device with zero external server links or network timeouts.
  */
 object NexCutEconomy {
     private const val PREFS_NAME = "nexcut_account_session"
     private const val KEY_TOKEN = "session_token"
-    private const val KEY_API_BASE = "api_base_url"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var prefs: SharedPreferences? = null
+    private var store: NexCutLocalStore? = null
     private val trackedToolsThisProcess = mutableSetOf<String>()
 
-    var apiBaseUrl by mutableStateOf(BuildConfig.NEXCUT_API_BASE)
+    var ready by mutableStateOf(false)
         private set
 
     var token by mutableStateOf<String?>(null)
@@ -60,6 +60,9 @@ object NexCutEconomy {
     val canClaimDaily: Boolean get() = user?.canClaimDaily == true
     val isAdmin: Boolean get() = user?.isAdmin == true
 
+    internal fun requireStore(): NexCutLocalStore =
+        store ?: throw LocalEconomyException("Almacenamiento de cuentas aún no inicializado.", 500)
+
     fun isOwned(itemId: String): Boolean = user?.ownedItemIds?.contains(itemId) == true
 
     fun isAssetUnlocked(assetKey: String): Boolean {
@@ -69,38 +72,51 @@ object NexCutEconomy {
 
     fun init(context: Context) {
         if (prefs != null) return
-        val p = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val appCtx = context.applicationContext
+        val p = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs = p
-        val savedBase = p.getString(KEY_API_BASE, null)?.takeIf { it.startsWith("https://") || it.startsWith("http://10.0.2.2") || it.startsWith("http://localhost") }
-        if (savedBase != null) apiBaseUrl = savedBase
-        token = p.getString(KEY_TOKEN, null)?.takeIf { it.isNotBlank() }
+        val db = NexCutLocalStore(appCtx)
+        store = db
+        val savedToken = p.getString(KEY_TOKEN, null)?.takeIf { it.isNotBlank() }
+        token = savedToken
 
         scope.launch {
-            loadAdminStatus()
-            if (token != null) {
-                refreshSession()
-            } else {
-                refreshStorePublic()
+            runCatching {
+                val status = db.adminStatus()
+                val items = db.storeItems(savedToken)
+                if (savedToken != null) {
+                    val meResult = runCatching { db.me(savedToken) }.getOrNull()
+                    if (meResult != null) {
+                        val ms = db.missions(savedToken)
+                        val tx = db.transactions(savedToken)
+                        withContext(Dispatchers.Main) {
+                            adminStatus = status
+                            user = meResult.first
+                            rewards = meResult.second
+                            storeItems = items
+                            missions = ms
+                            transactions = tx
+                        }
+                    } else {
+                        withContext(Dispatchers.Main) {
+                            saveToken(null)
+                            adminStatus = status
+                            storeItems = items
+                            user = null
+                            rewards = null
+                            missions = emptyList()
+                            transactions = emptyList()
+                        }
+                    }
+                } else {
+                    withContext(Dispatchers.Main) {
+                        adminStatus = status
+                        storeItems = items
+                    }
+                }
             }
+            withContext(Dispatchers.Main) { ready = true }
         }
-    }
-
-    fun updateServerUrl(newUrl: String): Result<Unit> {
-        val trimmed = newUrl.trim().trimEnd('/')
-        val valid = trimmed.startsWith("https://") ||
-            trimmed.startsWith("http://localhost") ||
-            trimmed.startsWith("http://127.0.0.1") ||
-            trimmed.startsWith("http://10.0.2.2")
-        if (!valid) {
-            return Result.failure(IllegalArgumentException("Usa una URL segura https:// válida."))
-        }
-        apiBaseUrl = trimmed
-        prefs?.edit()?.putString(KEY_API_BASE, trimmed)?.apply()
-        scope.launch {
-            loadAdminStatus()
-            if (token != null) refreshSession() else refreshStorePublic()
-        }
-        return Result.success(Unit)
     }
 
     private fun saveToken(newToken: String?) {
@@ -112,29 +128,27 @@ object NexCutEconomy {
     }
 
     suspend fun loadAdminStatus() {
-        runCatching {
-            withContext(Dispatchers.IO) { NexCutApi.adminStatus(apiBaseUrl) }
-        }.onSuccess { status ->
-            adminStatus = status
-        }
+        val db = store ?: return
+        runCatching { withContext(Dispatchers.IO) { db.adminStatus() } }
+            .onSuccess { adminStatus = it }
     }
 
     suspend fun refreshStorePublic() {
-        runCatching {
-            withContext(Dispatchers.IO) { NexCutApi.storeItems(apiBaseUrl, token) }
-        }.onSuccess { items ->
-            storeItems = items
-        }
+        val db = store ?: return
+        val tok = token
+        runCatching { withContext(Dispatchers.IO) { db.storeItems(tok) } }
+            .onSuccess { storeItems = it }
     }
 
     suspend fun refreshSession() {
+        val db = store ?: return
         val t = token ?: return
         runCatching {
             withContext(Dispatchers.IO) {
-                val (u, r) = NexCutApi.me(apiBaseUrl, t)
-                val items = runCatching { NexCutApi.storeItems(apiBaseUrl, t) }.getOrDefault(emptyList())
-                val m = runCatching { NexCutApi.missions(apiBaseUrl, t) }.getOrDefault(emptyList())
-                val tx = runCatching { NexCutApi.transactions(apiBaseUrl, t) }.getOrDefault(emptyList())
+                val (u, r) = db.me(t)
+                val items = db.storeItems(t)
+                val m = db.missions(t)
+                val tx = db.transactions(t)
                 listOf(u, r, items, m, tx)
             }
         }.onSuccess { bundle ->
@@ -148,7 +162,7 @@ object NexCutEconomy {
             @Suppress("UNCHECKED_CAST")
             transactions = bundle[4] as List<CoinTransaction>
         }.onFailure { err ->
-            if (err is ApiException && err.statusCode == 401) {
+            if (err is LocalEconomyException && err.statusCode == 401) {
                 saveToken(null)
                 user = null
                 rewards = null
@@ -162,8 +176,9 @@ object NexCutEconomy {
         busy = true
         lastError = null
         return runCatching {
+            val db = requireStore()
             val (tok, u) = withContext(Dispatchers.IO) {
-                NexCutApi.register(apiBaseUrl, name, email, password, acceptedTerms)
+                db.register(name, email, password, acceptedTerms)
             }
             saveToken(tok)
             user = u
@@ -177,8 +192,9 @@ object NexCutEconomy {
         busy = true
         lastError = null
         return runCatching {
+            val db = requireStore()
             val (tok, u) = withContext(Dispatchers.IO) {
-                NexCutApi.login(apiBaseUrl, email, password)
+                db.login(email, password)
             }
             saveToken(tok)
             user = u
@@ -192,8 +208,9 @@ object NexCutEconomy {
         busy = true
         lastError = null
         return runCatching {
+            val db = requireStore()
             val (tok, u) = withContext(Dispatchers.IO) {
-                NexCutApi.adminSetup(apiBaseUrl, password)
+                db.setupAdmin(password)
             }
             saveToken(tok)
             user = u
@@ -206,30 +223,30 @@ object NexCutEconomy {
 
     fun logout() {
         val tok = token
-        val base = apiBaseUrl
+        val db = store
         saveToken(null)
         user = null
         rewards = null
         missions = emptyList()
         transactions = emptyList()
         trackedToolsThisProcess.clear()
-        if (!tok.isNullOrBlank()) {
-            scope.launch { NexCutApi.logout(base, tok) }
+        if (!tok.isNullOrBlank() && db != null) {
+            scope.launch { runCatching { db.logout(tok) } }
         }
         scope.launch { refreshStorePublic() }
     }
 
     suspend fun forgotPassword(email: String): Result<String> =
-        runCatching { withContext(Dispatchers.IO) { NexCutApi.forgotPassword(apiBaseUrl, email) } }
+        runCatching { withContext(Dispatchers.IO) { requireStore().forgotPassword(email) } }
 
     suspend fun resetPassword(email: String, code: String, newPassword: String): Result<String> =
-        runCatching { withContext(Dispatchers.IO) { NexCutApi.resetPassword(apiBaseUrl, email, code, newPassword) } }
+        runCatching { withContext(Dispatchers.IO) { requireStore().resetPassword(email, code, newPassword) } }
 
     suspend fun claimDaily(): Result<DailyClaimResult> {
         val tok = token ?: return Result.failure(IllegalStateException("Inicia sesión para reclamar."))
         busy = true
         return runCatching {
-            val res = withContext(Dispatchers.IO) { NexCutApi.claimDaily(apiBaseUrl, tok) }
+            val res = withContext(Dispatchers.IO) { requireStore().claimDaily(tok) }
             user = res.user
             rewards = res.rewards
             refreshTransactionsAndMissions()
@@ -246,7 +263,7 @@ object NexCutEconomy {
         val tok = token ?: return Result.failure(IllegalStateException("Inicia sesión para comprar."))
         busy = true
         return runCatching {
-            val updated = withContext(Dispatchers.IO) { NexCutApi.purchaseItem(apiBaseUrl, tok, item.id) }
+            val updated = withContext(Dispatchers.IO) { requireStore().purchaseItem(tok, item.id) }
             user = updated
             storeItems = storeItems.map { if (it.id == item.id) it.copy(owned = true) else it }
             refreshTransactionsAndMissions()
@@ -259,7 +276,7 @@ object NexCutEconomy {
         val tok = token ?: return Result.failure(IllegalStateException("Inicia sesión para reclamar."))
         busy = true
         return runCatching {
-            val (granted, newBal) = withContext(Dispatchers.IO) { NexCutApi.claimMission(apiBaseUrl, tok, mission.id) }
+            val (granted, newBal) = withContext(Dispatchers.IO) { requireStore().claimMission(tok, mission.id) }
             user = user?.copy(balance = newBal)
             refreshTransactionsAndMissions()
             lastNotice = "+${formatNc(granted)} NC por misión completada"
@@ -268,10 +285,11 @@ object NexCutEconomy {
     }
 
     private suspend fun refreshTransactionsAndMissions() {
+        val db = store ?: return
         val tok = token ?: return
         runCatching {
             val (m, tx) = withContext(Dispatchers.IO) {
-                NexCutApi.missions(apiBaseUrl, tok) to NexCutApi.transactions(apiBaseUrl, tok)
+                db.missions(tok) to db.transactions(tok)
             }
             missions = m
             transactions = tx
@@ -279,25 +297,82 @@ object NexCutEconomy {
     }
 
     /**
-     * Fire-and-forget server-verified event tracker for real editor actions:
+     * Fire-and-forget local event tracker for real editor actions:
      * `project_created`, `video_exported`, `project_shared`, and `tool_used`.
      * Never blocks editing or playback.
      */
     fun trackAction(action: String, detail: String? = null, eventId: String? = null) {
+        val db = store ?: return
         val tok = token ?: return
         if (action == "tool_used" && !detail.isNullOrBlank()) {
             if (!trackedToolsThisProcess.add(detail)) return
         }
-        val base = apiBaseUrl
         scope.launch {
-            runCatching { NexCutApi.trackEvent(base, tok, action, detail, eventId) }
+            runCatching { db.trackEvent(tok, action, detail, eventId) }
                 .onSuccess { res ->
-                    user = user?.copy(balance = res.balance)
+                    withContext(Dispatchers.Main) {
+                        user = user?.copy(balance = res.balance)
+                        if (res.grantedNc > 0) {
+                            lastNotice = "+${formatNc(res.grantedNc)} NC · ${res.label}"
+                        }
+                    }
                     if (res.grantedNc > 0) {
-                        lastNotice = "+${formatNc(res.grantedNc)} NC · ${res.label}"
                         refreshTransactionsAndMissions()
                     }
                 }
+        }
+    }
+
+    // ── Local Admin Operations (RBAC checked inside NexCutLocalStore) ──
+
+    suspend fun adminOverview(): AdminOverview =
+        withContext(Dispatchers.IO) { requireStore().adminOverview(token.orEmpty()) }
+
+    suspend fun adminUsers(query: String): List<AdminUser> =
+        withContext(Dispatchers.IO) { requireStore().adminUsers(token.orEmpty(), query) }
+
+    suspend fun adminGrantCoins(userId: String, amount: Int, reason: String): Long =
+        withContext(Dispatchers.IO) { requireStore().adminGrantCoins(token.orEmpty(), userId, amount, reason) }
+
+    suspend fun adminGenerateResetCode(userId: String): String =
+        withContext(Dispatchers.IO) { requireStore().adminGenerateResetCode(token.orEmpty(), userId) }
+
+    suspend fun adminGiftAll(amount: Int, reason: String): Int =
+        withContext(Dispatchers.IO) { requireStore().adminGiftAll(token.orEmpty(), amount, reason) }
+
+    suspend fun adminStoreItems(): List<StoreItem> =
+        withContext(Dispatchers.IO) { requireStore().adminStoreItems(token.orEmpty()) }
+
+    suspend fun adminCreateStoreItem(category: String, name: String, description: String, price: Long, featured: Boolean) {
+        withContext(Dispatchers.IO) {
+            requireStore().adminCreateStoreItem(token.orEmpty(), category, name, description, price, featured)
+        }
+    }
+
+    suspend fun adminUpdateStoreItem(itemId: String, price: Long, active: Boolean) {
+        withContext(Dispatchers.IO) {
+            requireStore().adminUpdateStoreItem(token.orEmpty(), itemId, price, active)
+        }
+    }
+
+    suspend fun adminMissions(): List<MissionItem> =
+        withContext(Dispatchers.IO) { requireStore().adminMissions(token.orEmpty()) }
+
+    suspend fun adminCreateMission(title: String, description: String, kind: String, actionKey: String, rewardNc: Long, targetCount: Int) {
+        withContext(Dispatchers.IO) {
+            requireStore().adminCreateMission(token.orEmpty(), title, description, kind, actionKey, rewardNc, targetCount)
+        }
+    }
+
+    suspend fun adminToggleMission(missionId: String, active: Boolean) {
+        withContext(Dispatchers.IO) {
+            requireStore().adminToggleMission(token.orEmpty(), missionId, active)
+        }
+    }
+
+    suspend fun adminUpdateSettings(updates: Map<String, Int>) {
+        withContext(Dispatchers.IO) {
+            requireStore().adminUpdateSettings(token.orEmpty(), updates)
         }
     }
 

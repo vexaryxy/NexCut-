@@ -2309,17 +2309,6 @@ private fun MeTab(
                 SectionHeader("Información")
                 SettingsCard {
                     SettingRow(
-                        icon = LucideIcons.ExternalLink,
-                        label = "Repositorio en GitHub",
-                        description = "github.com/VeyrionOS/NexCut_Apk",
-                        value = null,
-                        showDivider = true,
-                    ) {
-                        runCatching {
-                            context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(SOURCE_URL)))
-                        }
-                    }
-                    SettingRow(
                         icon = LucideIcons.FileText,
                         label = "Licencia",
                         description = "NEXCUT Software License v1.0",
@@ -2589,10 +2578,6 @@ private fun Page(title: String, onBack: () -> Unit, content: @Composable () -> U
     }
 }
 
-/** Where the APK downloads and creator profile live. */
-private const val OWNER_URL = "https://github.com/VeyrionOS"
-private const val SOURCE_URL = "https://github.com/VeyrionOS/NexCut_Apk"
-
 /** About NexCut and its creator, Veyrion. */
 @Composable
 private fun AboutScreen(onBack: () -> Unit) {
@@ -2651,21 +2636,19 @@ private fun AboutScreen(onBack: () -> Unit) {
                 SettingRow(
                     icon = LucideIcons.Sparkles,
                     iconTint = Palette.Gold,
-                    label = "Creador · Veyrion",
-                    description = OWNER_URL.removePrefix("https://"),
+                    label = "Creador",
+                    description = "VEYRION",
                     showDivider = true,
-                ) {
-                    runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(OWNER_URL))) }
-                }
+                    onClick = null,
+                )
                 SettingRow(
-                    icon = LucideIcons.ExternalLink,
+                    icon = LucideIcons.Info,
                     iconTint = Palette.Accent,
-                    label = "Descargas del APK",
-                    description = SOURCE_URL.removePrefix("https://"),
+                    label = "Aplicación",
+                    description = "NEXCUT para Android · $version",
                     showDivider = false,
-                ) {
-                    runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(SOURCE_URL))) }
-                }
+                    onClick = null,
+                )
             }
             Spacer(Modifier.height(28.dp))
             Text(
