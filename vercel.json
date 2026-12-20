@@ -3,22 +3,22 @@
   "redirects": [
     {
       "source": "/github",
-      "destination": "https://github.com/vexaryxy/",
+      "destination": "https://github.com/VeyrionOS/",
       "statusCode": 301
     },
     {
       "source": "/github/",
-      "destination": "https://github.com/vexaryxy/",
+      "destination": "https://github.com/VeyrionOS/",
       "statusCode": 301
     },
     {
       "source": "/download",
-      "destination": "https://github.com/vexaryxy/NexCut-apk",
+      "destination": "https://github.com/VeyrionOS/NexCut-apk",
       "statusCode": 301
     },
     {
       "source": "/download/",
-      "destination": "https://github.com/vexaryxy/NexCut-apk",
+      "destination": "https://github.com/VeyrionOS/NexCut-apk",
       "statusCode": 301
     },
     {

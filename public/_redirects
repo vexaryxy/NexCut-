@@ -1,10 +1,10 @@
 # Generated automatically from links.config.json — do not edit manually.
 # Run `npm run sync:links` after adding or updating routes.
 
-/github https://github.com/vexaryxy/ 301
-/github/ https://github.com/vexaryxy/ 301
-/download https://github.com/vexaryxy/NexCut-apk 301
-/download/ https://github.com/vexaryxy/NexCut-apk 301
+/github https://github.com/VeyrionOS/ 301
+/github/ https://github.com/VeyrionOS/ 301
+/download https://github.com/VeyrionOS/NexCut-apk 301
+/download/ https://github.com/VeyrionOS/NexCut-apk 301
 /support https://wa.me/5491162424280 301
 /support/ https://wa.me/5491162424280 301
 /* /index.html 200

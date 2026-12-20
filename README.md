@@ -1,14 +1,14 @@
 # NexCut
 
-Editor de vídeo y foto para Android creado por **Veyrion** ([github.com/vexaryxy](https://github.com/vexaryxy)).
+Editor de vídeo y foto para Android creado por **Veyrion** ([github.com/VeyrionOS](https://github.com/VeyrionOS)).
 
 ## Descarga e instalación
 
 El archivo APK oficial se obtiene directamente desde GitHub:
 
-- **Repositorio APK:** [github.com/vexaryxy/NexCut_Apk](https://github.com/vexaryxy/NexCut_Apk)
-- **Releases:** [github.com/vexaryxy/NexCut_Apk/releases](https://github.com/vexaryxy/NexCut_Apk/releases)
-- **Compilaciones (Actions):** [github.com/vexaryxy/NexCut_Apk/actions](https://github.com/vexaryxy/NexCut_Apk/actions)
+- **Repositorio APK:** [github.com/VeyrionOS/NexCut_Apk](https://github.com/VeyrionOS/NexCut_Apk)
+- **Releases:** [github.com/VeyrionOS/NexCut_Apk/releases](https://github.com/VeyrionOS/NexCut_Apk/releases)
+- **Compilaciones (Actions):** [github.com/VeyrionOS/NexCut_Apk/actions](https://github.com/VeyrionOS/NexCut_Apk/actions)
 
 ### Pasos para instalar en Android
 
@@ -31,7 +31,7 @@ El archivo APK oficial se obtiene directamente desde GitHub:
 
 ## Creador y licencia
 
-- **Creador:** Veyrion ([github.com/vexaryxy](https://github.com/vexaryxy))
+- **Creador:** Veyrion ([github.com/VeyrionOS](https://github.com/VeyrionOS))
 - **Licencia:** **NEXCUT Software License — VEYRION — Version 1.0** (ver [`LICENSE`](LICENSE))
 
 Copyright © 2026 VEYRION. All rights reserved.

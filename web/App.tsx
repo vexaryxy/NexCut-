@@ -19,12 +19,12 @@ import {
 const OWNER_URL = OFFICIAL_LINK_BY_ID.github?.path ?? '/github';
 const DOWNLOAD_URL = OFFICIAL_LINK_BY_ID.download?.path ?? '/download';
 const SUPPORT_URL = OFFICIAL_LINK_BY_ID.support?.path ?? '/support';
-const REPO_URL = OFFICIAL_LINK_BY_ID.download?.target ?? 'https://github.com/vexaryxy/NexCut-apk';
+const REPO_URL = OFFICIAL_LINK_BY_ID.download?.target ?? 'https://github.com/VeyrionOS/NexCut-apk';
 const RELEASES_URL = `${REPO_URL}/releases`;
 const ACTIONS_URL = `${REPO_URL}/actions`;
 const APP_VERSION = 'v31.9.0-VN';
 const WEB_VERSION = '3.0-VN';
-const API_RELEASES_URL = 'https://api.github.com/repos/vexaryxy/NexCut_Apk/releases';
+const API_RELEASES_URL = 'https://api.github.com/repos/VeyrionOS/NexCut_Apk/releases';
 
 const LICENSE_TEXT = `NEXCUT SOFTWARE LICENSE
 VEYRION — VERSION 1.0
@@ -442,7 +442,7 @@ export function App() {
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 font-mono text-[#00CAE0] hover:underline whitespace-nowrap shrink-0"
                     >
-                      <span>vexaryxy/NexCut-apk</span>
+                      <span>VeyrionOS/NexCut-apk</span>
                       <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                     </a>
                   </div>

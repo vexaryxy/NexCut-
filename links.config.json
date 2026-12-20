@@ -5,7 +5,7 @@
     {
       "id": "github",
       "path": "/github",
-      "target": "https://github.com/vexaryxy/",
+      "target": "https://github.com/VeyrionOS/",
       "statusCode": 301,
       "label": "Creador",
       "description": "Perfil oficial de Veyrion en GitHub"
@@ -13,7 +13,7 @@
     {
       "id": "download",
       "path": "/download",
-      "target": "https://github.com/vexaryxy/NexCut-apk",
+      "target": "https://github.com/VeyrionOS/NexCut-apk",
       "statusCode": 301,
       "label": "Descargar NEXCUT",
       "description": "Repositorio oficial de descarga de NEXCUT para Android"

@@ -6,8 +6,8 @@ Dominio principal: `https://nexcut.com/`
 
 | Ruta corta | Destino exacto | Código |
 | --- | --- | --- |
-| `https://nexcut.com/github` | `https://github.com/vexaryxy/` | `301` |
-| `https://nexcut.com/download` | `https://github.com/vexaryxy/NexCut-apk` | `301` |
+| `https://nexcut.com/github` | `https://github.com/VeyrionOS/` | `301` |
+| `https://nexcut.com/download` | `https://github.com/VeyrionOS/NexCut-apk` | `301` |
 | `https://nexcut.com/support` | `https://wa.me/5491162424280` | `301` |
 
 ## Cómo añadir nuevas rutas

@@ -2311,7 +2311,7 @@ private fun MeTab(
                     SettingRow(
                         icon = LucideIcons.ExternalLink,
                         label = "Repositorio en GitHub",
-                        description = "github.com/vexaryxy/NexCut_Apk",
+                        description = "github.com/VeyrionOS/NexCut_Apk",
                         value = null,
                         showDivider = true,
                     ) {
@@ -2590,8 +2590,8 @@ private fun Page(title: String, onBack: () -> Unit, content: @Composable () -> U
 }
 
 /** Where the APK downloads and creator profile live. */
-private const val OWNER_URL = "https://github.com/vexaryxy"
-private const val SOURCE_URL = "https://github.com/vexaryxy/NexCut_Apk"
+private const val OWNER_URL = "https://github.com/VeyrionOS"
+private const val SOURCE_URL = "https://github.com/VeyrionOS/NexCut_Apk"
 
 /** About NexCut and its creator, Veyrion. */
 @Composable
