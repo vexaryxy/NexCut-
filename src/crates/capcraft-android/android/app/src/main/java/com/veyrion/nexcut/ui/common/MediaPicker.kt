@@ -587,7 +587,7 @@ private fun Tile(item: Item, place: Int, imported: Boolean, onOpen: () -> Unit, 
             .clickable(onClick = onOpen),
     ) {
         Thumb(item, Modifier.fillMaxSize())
-        if (place >= 0) Box(Modifier.fillMaxSize().background(Color(0x5500CAE0)))
+        if (place >= 0) Box(Modifier.fillMaxSize().background(Palette.Accent.copy(alpha = 0.34f)))
         if (imported) {
             Text(
                 "Importado",

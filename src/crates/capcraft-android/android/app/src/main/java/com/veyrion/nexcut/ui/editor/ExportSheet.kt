@@ -16,6 +16,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -36,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
@@ -104,11 +106,17 @@ fun ExportSheet(vm: EditorViewModel, onExport: () -> Unit) {
                     .widthIn(max = 600.dp)
                     .clip(sheetShape)
                     .background(Palette.SurfaceElevated)
-                    .border(0.75.dp, Palette.HairlineSubtle, sheetShape)
+                    .border(0.85.dp, Palette.HairlineStrong, sheetShape)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                     .statusBarsPadding()
                     .padding(bottom = 18.dp),
             ) {
+                val curPriceKey = com.veyrion.nexcut.account.NexCutEconomy.exportPriceKey(
+                    isGif = vm.exportGif,
+                    isPhoto = vm.exportPhoto,
+                    resolution = exportResolutionOf(vm),
+                )
+                val curExportPrice = com.veyrion.nexcut.account.NexCutEconomy.priceOf(curPriceKey)
                 Row(
                     Modifier.fillMaxWidth().height(54.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -141,24 +149,24 @@ fun ExportSheet(vm: EditorViewModel, onExport: () -> Unit) {
                     }
                     Spacer(Modifier.width(8.dp))
                     val exportSource = remember { MutableInteractionSource() }
-                    val curPriceKey = com.veyrion.nexcut.account.NexCutEconomy.exportPriceKey(
-                        isGif = vm.exportGif,
-                        isPhoto = vm.exportPhoto,
-                        resolution = exportResolutionOf(vm),
-                    )
-                    val curExportPrice = com.veyrion.nexcut.account.NexCutEconomy.priceOf(curPriceKey)
+                    val exportShape = RoundedCornerShape(Radii.Chip)
                     Row(
                         Modifier
                             .height(34.dp)
                             .pressScale(exportSource, 0.95f)
-                            .clip(RoundedCornerShape(Radii.Chip))
-                            .background(Palette.Accent)
+                            .clip(exportShape)
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(Color(0xFFF2D479), Color(0xFFD8B454), Color(0xFFB89130)),
+                                ),
+                            )
+                            .border(0.6.dp, Color(0xFFFFF3C4).copy(alpha = 0.55f), exportShape)
                             .clickable(interactionSource = exportSource, indication = null) { vm.exportSheet = false; onExport() }
                             .padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Text("Exportar", style = Type.BodyStrong.copy(color = Palette.OnAccent, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold))
+                        Text("Exportar", style = Type.BodyStrong.copy(color = Palette.OnAccent, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold))
                         com.veyrion.nexcut.account.CoinPriceBadge(price = curExportPrice, compact = true)
                     }
                     Spacer(Modifier.width(16.dp))
@@ -285,15 +293,22 @@ private fun SettingSlider(title: String, hint: String, labels: List<String>, pos
             ) {
                 val y = size.height / 2
                 val x = size.width * (position / last)
-                drawLine(Color(0xFF363A45), Offset(0f, y), Offset(size.width, y), 3.dp.toPx(), StrokeCap.Round)
+                drawLine(Color(0xFF2B2B36), Offset(0f, y), Offset(size.width, y), 3.dp.toPx(), StrokeCap.Round)
                 for (i in 1 until labels.size - 1) {
                     val tx = size.width * i / last
-                    drawLine(if (tx <= x) Palette.Accent else Color(0xFF4C515E), Offset(tx, y - 5.dp.toPx()), Offset(tx, y + 5.dp.toPx()), 2.dp.toPx(), StrokeCap.Round)
+                    drawLine(if (tx <= x) Palette.Gold else Color(0xFF474756), Offset(tx, y - 5.dp.toPx()), Offset(tx, y + 5.dp.toPx()), 2.dp.toPx(), StrokeCap.Round)
                 }
-                drawLine(Palette.Accent, Offset(0f, y), Offset(x, y), 3.dp.toPx(), StrokeCap.Round)
+                drawLine(
+                    Brush.horizontalGradient(listOf(Color(0xFFB89130), Palette.Accent, Palette.Gold)),
+                    Offset(0f, y),
+                    Offset(x, y),
+                    3.dp.toPx(),
+                    StrokeCap.Round,
+                )
                 val cx = x.coerceIn(11.dp.toPx(), size.width - 11.dp.toPx())
-                drawCircle(Palette.Accent.copy(alpha = 0.24f), 14.dp.toPx(), Offset(cx, y))
-                drawCircle(Color.White, 10.dp.toPx(), Offset(cx, y))
+                drawCircle(Palette.Gold.copy(alpha = 0.24f), 14.dp.toPx(), Offset(cx, y))
+                drawCircle(Palette.Gold, 9.5.dp.toPx(), Offset(cx, y))
+                drawCircle(Palette.OnAccent, 3.2.dp.toPx(), Offset(cx, y))
             }
         }
         Spacer(Modifier.height(6.dp))

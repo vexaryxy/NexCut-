@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,6 +31,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -41,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
@@ -163,19 +166,41 @@ fun Dock(vm: EditorViewModel) {
     }
     val showBack = choosing || selected != null || level is DockLevel.Group
     val raised = choosing || selected != null || level is DockLevel.Group
-    Column(Modifier.fillMaxWidth().background(if (raised) Palette.DockSelected else Palette.Timeline)) {
-        if (!raised) Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.DockSelected))
+    val railShape = RoundedCornerShape(18.dp)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .background(Palette.EditorTop)
+            .padding(horizontal = 8.dp, vertical = 5.dp),
+    ) {
         Row(
-            Modifier.fillMaxWidth().height(EditorMetrics.DockHeight - if (raised) 0.dp else 1.dp),
+            Modifier
+                .fillMaxWidth()
+                .height(EditorMetrics.DockHeight - 10.dp)
+                .clip(railShape)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            if (raised) Color(0xFF1E1A11) else Palette.SurfaceElevated,
+                            if (raised) Palette.DockSelected else Palette.SurfaceCard,
+                        ),
+                    ),
+                )
+                .border(
+                    0.75.dp,
+                    if (raised) Palette.Accent.copy(alpha = 0.42f) else Palette.HairlineStrong,
+                    railShape,
+                ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (showBack) {
                 Box(
                     Modifier
-                        .padding(start = 10.dp, end = 2.dp)
-                        .size(32.dp, 58.dp)
-                        .clip(RoundedCornerShape(5.dp))
-                        .background(Palette.DockBack)
+                        .padding(start = 7.dp, end = 4.dp)
+                        .size(34.dp, 50.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Palette.AccentSoft)
+                        .border(0.75.dp, Palette.Accent.copy(alpha = 0.42f), RoundedCornerShape(12.dp))
                         .clickable {
                             when {
                                 choosing -> vm.chosen = null
@@ -190,8 +215,8 @@ fun Dock(vm: EditorViewModel) {
                     val restingMain = selected != null && row == RowKind.MAIN && level !is DockLevel.Group
                     Glyph(
                         if ((selected != null && !restingMain) || choosing) LucideIcons.ChevronsLeft else LucideIcons.ChevronLeft,
-                        Palette.DockText,
-                        size = 22.dp,
+                        Palette.Gold,
+                        size = 20.dp,
                         description = "Atrás",
                     )
                 }
@@ -207,12 +232,17 @@ fun Dock(vm: EditorViewModel) {
                     // a second level, a group of a few tools or a clip's short bar spreads them across it
                     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                         // up to four keep their names on one line, as the reference's do
-                        tools.forEach { tool -> ToolItem(vm, tool, width = if (tools.size <= 4) 88.dp else 64.dp) }
+                        tools.forEach { tool -> ToolItem(vm, tool, width = if (tools.size <= 4) 88.dp else 66.dp) }
                     }
                 } else {
                     // a tool put before the first (a collage's Layout) shows from the start, not scrolled past
                     val row = remember(key, tools.firstOrNull()?.id) { androidx.compose.foundation.lazy.LazyListState() }
-                    LazyRow(Modifier.fillMaxHeight(), state = row, verticalAlignment = Alignment.CenterVertically) {
+                    LazyRow(
+                        Modifier.fillMaxHeight(),
+                        state = row,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         items(tools, key = { it.id }) { tool -> ToolItem(vm, tool) }
                     }
                 }
@@ -222,9 +252,9 @@ fun Dock(vm: EditorViewModel) {
 }
 
 @Composable
-private fun ToolItem(vm: EditorViewModel, tool: Tool, width: androidx.compose.ui.unit.Dp = 64.dp) {
+private fun ToolItem(vm: EditorViewModel, tool: Tool, width: androidx.compose.ui.unit.Dp = 66.dp) {
     if (tool.divider) {
-        Box(Modifier.padding(horizontal = 6.dp).size(1.dp, 22.dp).background(Palette.DockBack))
+        Box(Modifier.padding(horizontal = 6.dp).size(1.dp, 26.dp).background(Palette.HairlineStrong))
         return
     }
     val free = tool.id == "deselect"
@@ -234,11 +264,14 @@ private fun ToolItem(vm: EditorViewModel, tool: Tool, width: androidx.compose.ui
     val chargeKey = "proj:${vm.path}:$priceKey:$clipScope"
     val paid = !free && NexCutEconomy.isCharged(chargeKey)
     val tint = if (tool.enabled) Palette.DockText else Palette.Disabled
+    val iconTint = if (!tool.enabled) Palette.Disabled else if (paid) Palette.Gold else Palette.DockText
 
     Column(
         Modifier
             .width(width)
             .fillMaxHeight()
+            .padding(horizontal = 2.dp, vertical = 4.dp)
+            .clip(RoundedCornerShape(12.dp))
             .clickable(enabled = tool.enabled) {
                 if (free || paid) {
                     tool.action()
@@ -253,15 +286,15 @@ private fun ToolItem(vm: EditorViewModel, tool: Tool, width: androidx.compose.ui
                     }
                 }
             }
-            .padding(top = 7.dp, bottom = 4.dp),
+            .padding(vertical = 3.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Glyph(tool.icon, tint, size = 20.dp)
+        Glyph(tool.icon, iconTint, size = 19.dp)
         Spacer(Modifier.height(3.dp))
         Text(
             tool.label,
-            style = Type.DockLabel.copy(color = tint, textAlign = TextAlign.Center, fontSize = 10.sp),
+            style = Type.DockLabel.copy(color = tint, textAlign = TextAlign.Center, fontSize = 9.5.sp),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 2.dp),
@@ -630,24 +663,34 @@ fun ToolSearch(vm: EditorViewModel, onClose: () -> Unit) {
     fun target() = selected?.takeIf { it.kind == "video" || it.kind == "image" } ?: vm.mainClipAtPlayhead()
 
     androidx.activity.compose.BackHandler(onBack = onClose)
+    val sheetShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
     Box(
-        Modifier.fillMaxSize().background(Color(0x99000000))
+        Modifier.fillMaxSize().background(Color(0xB8000000))
             .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = onClose),
     ) {
         Column(
-            Modifier.fillMaxSize().statusBarsPadding().padding(top = 76.dp)
-                .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
-                .background(Palette.DockSelected)
+            Modifier.fillMaxSize().statusBarsPadding().padding(top = 72.dp)
+                .clip(sheetShape)
+                .background(Palette.SurfaceElevated)
+                .border(0.75.dp, Palette.HairlineStrong, sheetShape)
                 .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {}
                 .navigationBarsPadding().imePadding(),
         ) {
-            Row(Modifier.fillMaxWidth().height(60.dp).padding(start = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .padding(top = 10.dp, bottom = 2.dp)
+                    .size(38.dp, 3.5.dp)
+                    .clip(CircleShape)
+                    .background(Palette.Accent.copy(alpha = 0.55f)),
+            )
+            Row(Modifier.fillMaxWidth().height(58.dp).padding(start = 6.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
                     com.veyrion.nexcut.ui.editor.panels.SearchField(query, { query = it }, "Describe lo que quieres hacer")
                 }
                 Text(
                     "Listo",
-                    style = Type.BodyStrong.copy(color = Palette.Text, fontSize = 16.sp),
+                    style = Type.BodyStrong.copy(color = Palette.Gold, fontSize = 15.sp),
                     modifier = Modifier.clickable(onClick = onClose).padding(horizontal = 12.dp, vertical = 8.dp),
                 )
             }
@@ -684,8 +727,15 @@ fun ToolSearch(vm: EditorViewModel, onClose: () -> Unit) {
                     }
                     com.veyrion.nexcut.ui.editor.panels.TRENDING_SOUNDS.forEach { name ->
                         Row(Modifier.fillMaxWidth().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(52.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF3A3A3A)), contentAlignment = Alignment.Center) {
-                                Glyph(LucideIcons.Music, Palette.DockText, size = 22.dp)
+                            Box(
+                                Modifier
+                                    .size(50.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(Palette.SurfaceCard)
+                                    .border(0.75.dp, Palette.HairlineStrong, RoundedCornerShape(12.dp)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Glyph(LucideIcons.Music, Palette.Gold, size = 20.dp)
                             }
                             Spacer(Modifier.width(14.dp))
                             Column(Modifier.weight(1f)) {
@@ -696,15 +746,20 @@ fun ToolSearch(vm: EditorViewModel, onClose: () -> Unit) {
                             CoinPriceBadge(price = NexCutEconomy.priceOf("mod:soundfx"), compact = true)
                             Spacer(Modifier.width(8.dp))
                             Box(
-                                Modifier.size(36.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xFF3A3A3A)).clickable {
-                                    val key = "proj:${vm.path}:soundfx:${name}"
-                                    NexCutEconomy.chargeAndRun("mod:soundfx", key, "Sonido: $name", onError = { vm.message = it }) {
-                                        com.veyrion.nexcut.ui.editor.panels.addSoundFx(vm, name, scope)
-                                        onClose()
-                                    }
-                                },
+                                Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(Palette.AccentSoft)
+                                    .border(0.75.dp, Palette.Accent.copy(alpha = 0.48f), CircleShape)
+                                    .clickable {
+                                        val key = "proj:${vm.path}:soundfx:${name}"
+                                        NexCutEconomy.chargeAndRun("mod:soundfx", key, "Sonido: $name", onError = { vm.message = it }) {
+                                            com.veyrion.nexcut.ui.editor.panels.addSoundFx(vm, name, scope)
+                                            onClose()
+                                        }
+                                    },
                                 contentAlignment = Alignment.Center,
-                            ) { Glyph(LucideIcons.Plus, Palette.Text, size = 18.dp, description = "Añadir $name") }
+                            ) { Glyph(LucideIcons.Plus, Palette.Gold, size = 17.dp, description = "Añadir $name") }
                         }
                     }
                     Spacer(Modifier.height(24.dp))
@@ -718,7 +773,7 @@ fun ToolSearch(vm: EditorViewModel, onClose: () -> Unit) {
                             Row(Modifier.fillMaxWidth()) {
                                 line.forEach { tool ->
                                     Box(Modifier.weight(1f).height(80.dp), contentAlignment = Alignment.Center) {
-                                        ToolItem(tool.copy(action = { onClose(); tool.action() }))
+                                        ToolItem(vm, tool.copy(action = { onClose(); tool.action() }))
                                     }
                                 }
                                 repeat(4 - line.size) { Spacer(Modifier.weight(1f)) }

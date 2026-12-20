@@ -198,8 +198,8 @@ private val DarkHome = HomeColors(
     Grabber = Palette.DockBack,
     Ring = Color(0xFF5C5C60),
     More = Palette.CardPressed,
-    Wash = listOf(Color(0xFF15293A), Color(0xFF0B0B0D)),
-    Round = Color(0xFF262A30),
+    Wash = listOf(Color(0xFF1F1A10), Color(0xFF060608)),
+    Round = Color(0xFF1C1C26),
 )
 
 private val Home: HomeColors
@@ -735,161 +735,257 @@ private fun EditTab(
     )
 
     Column(Modifier.fillMaxSize().background(Home.Background).verticalScroll(rememberScrollState())) {
-        Box(Modifier.fillMaxWidth()) {
-            HeroArt(
-                snowPhase = snowPhase,
-                twinklePhase = twinklePhase,
-                modifier = Modifier.matchParentSize(),
-            )
-            Column(Modifier.fillMaxWidth().statusBarsPadding()) {
-                // Header bar with NexCut wordmark, subtle Santa hat, and search button
-                Row(
-                    Modifier.fillMaxWidth().height(50.dp).padding(start = 16.dp, end = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box {
-                        Text(
-                            "NexCut",
-                            style = ink(22f, FontWeight.ExtraBold, Color.White).copy(
-                                letterSpacing = (-0.5).sp,
-                                shadow = androidx.compose.ui.graphics.Shadow(
-                                    color = Color(0x66000000),
-                                    offset = Offset(0f, 1.5f),
-                                    blurRadius = 8f,
-                                ),
-                            ),
-                            modifier = Modifier.padding(top = 6.dp, end = 10.dp),
-                        )
-                        SantaHatMark(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .size(22.dp, 18.dp),
-                            tilt = 22f,
-                        )
-                    }
-                    Spacer(Modifier.weight(1f))
+        // Top Studio Header bar (obsidian + champagne gold crest, no CapCut hero bleed)
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(Color(0xFF14110B), Home.Background)))
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp),
+        ) {
+            Row(
+                Modifier.fillMaxWidth().height(58.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.padding(top = 4.dp, end = 12.dp),
                     ) {
-                        StreakHeaderChip(
-                            streakDays = NexCutEconomy.streakDays,
-                            canClaim = NexCutEconomy.canClaimDaily,
-                            onClick = onOpenRewards,
+                        Text(
+                            "NEXCUT",
+                            style = ink(20f, FontWeight.ExtraBold, Palette.Text).copy(letterSpacing = 3.2.sp),
                         )
-                        CoinBalanceChip(
-                            balance = NexCutEconomy.balance,
-                            signedIn = NexCutEconomy.isSignedIn,
-                            onClick = onOpenAccount,
+                        Spacer(Modifier.width(7.dp))
+                        Text(
+                            "STUDIO",
+                            style = ink(8f, FontWeight.ExtraBold, Palette.OnAccent).copy(letterSpacing = 1.sp),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(Palette.Accent)
+                                .padding(horizontal = 5.dp, vertical = 2.dp),
                         )
+                    }
+                    SantaHatMark(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .size(18.dp, 14.dp),
+                        tilt = 20f,
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    StreakHeaderChip(
+                        streakDays = NexCutEconomy.streakDays,
+                        canClaim = NexCutEconomy.canClaimDaily,
+                        onClick = onOpenRewards,
+                    )
+                    CoinBalanceChip(
+                        balance = NexCutEconomy.balance,
+                        signedIn = NexCutEconomy.isSignedIn,
+                        onClick = onOpenAccount,
+                    )
+                    Box(
+                        Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Palette.SurfaceCard)
+                            .border(0.75.dp, Palette.HairlineStrong, RoundedCornerShape(10.dp))
+                            .clickable(onClick = onSearch),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Glyph(LucideIcons.Search, Palette.Gold, size = 16.dp, description = "Buscar proyectos")
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            // Signature Studio Command Deck (framed card replacing CapCut's full-bleed blue banner)
+            val deckShape = RoundedCornerShape(22.dp)
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(deckShape)
+                    .border(1.dp, Palette.Accent.copy(alpha = 0.36f), deckShape),
+            ) {
+                HeroArt(
+                    snowPhase = snowPhase,
+                    twinklePhase = twinklePhase,
+                    modifier = Modifier.matchParentSize(),
+                )
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color(0x660B0A08), Color(0xCC0C0B0F), Color(0xEB0E0D12)),
+                            ),
+                        )
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                SparkleStar(
+                                    color = Palette.Gold,
+                                    pulse = 0.65f + 0.35f * kotlin.math.sin(twinklePhase),
+                                    modifier = Modifier.size(13.dp),
+                                )
+                                Text(
+                                    "MESA DE EDICIÓN",
+                                    style = ink(9.5f, FontWeight.Bold, Palette.Accent).copy(letterSpacing = 2.sp),
+                                )
+                            }
+                            Text(
+                                "Crea una pieza cinematográfica",
+                                style = ink(20f, FontWeight.Bold, Palette.Text).copy(letterSpacing = (-0.3).sp),
+                            )
+                        }
+                        BaubleMark(
+                            color = Palette.Ruby,
+                            twinkle = 0.65f + 0.35f * kotlin.math.cos(twinklePhase),
+                            modifier = Modifier.size(16.dp, 26.dp),
+                        )
+                    }
+
+                    // Primary full-width brushed champagne gold Launch Bar
+                    val launchShape = RoundedCornerShape(14.dp)
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(62.dp)
+                            .clip(launchShape)
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(Color(0xFFF2D479), Color(0xFFD8B454), Color(0xFFB89130)),
+                                ),
+                            )
+                            .border(0.75.dp, Color(0xFFFFF3C4).copy(alpha = 0.55f), launchShape)
+                            .clickable(onClick = onNewVideo)
+                            .padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
                         Box(
                             Modifier
-                                .size(34.dp)
-                                .clip(androidx.compose.foundation.shape.CircleShape)
-                                .background(Color.White.copy(alpha = 0.09f))
-                                .border(0.75.dp, Color.White.copy(alpha = 0.16f), androidx.compose.foundation.shape.CircleShape)
-                                .clickable(onClick = onSearch),
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(11.dp))
+                                .background(Color(0xFF141005)),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Glyph(LucideIcons.Search, Color.White, size = 17.dp, description = "Buscar proyectos")
+                            Glyph(LucideIcons.Plus, Palette.Gold, size = 20.dp)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "Nuevo proyecto de vídeo",
+                                style = ink(15f, FontWeight.ExtraBold, Palette.OnAccent),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                "Línea multipista, audio, color y efectos",
+                                style = ink(11f, FontWeight.Medium, Color(0xFF2B220B)),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Box(
+                            Modifier
+                                .size(30.dp)
+                                .clip(androidx.compose.foundation.shape.CircleShape)
+                                .background(Color(0x28141005)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Glyph(LucideIcons.ChevronRight, Palette.OnAccent, size = 16.dp)
+                        }
+                    }
+
+                    // Dual secondary studio bar (Photo + Projects count)
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(9.dp),
+                    ) {
+                        val subShape = RoundedCornerShape(12.dp)
+                        Row(
+                            Modifier
+                                .weight(1f)
+                                .height(46.dp)
+                                .clip(subShape)
+                                .background(Color(0xCC181822))
+                                .border(0.75.dp, Palette.HairlineStrong, subShape)
+                                .clickable(onClick = onCaptions)
+                                .padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Glyph(LucideIcons.Image, Palette.Gold, size = 17.dp)
+                            Text(
+                                "Editar foto",
+                                style = ink(12.5f, FontWeight.SemiBold, Palette.Text),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Row(
+                            Modifier
+                                .weight(1f)
+                                .height(46.dp)
+                                .clip(subShape)
+                                .background(Color(0xCC181822))
+                                .border(0.75.dp, Palette.HairlineSubtle, subShape)
+                                .clickable(onClick = onAllProjects)
+                                .padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Glyph(LucideIcons.FolderOpen, Palette.Accent, size = 17.dp)
+                            Text(
+                                if (projects.isEmpty()) "Proyectos" else "Proyectos (${projects.size})",
+                                style = ink(12.5f, FontWeight.SemiBold, Palette.Text),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
                 }
-
-                Spacer(Modifier.height(118.dp))
-
-                Row(
-                    Modifier
-                        .padding(horizontal = 16.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(onClick = onNewVideo)
-                        .padding(vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    SparkleStar(
-                        color = Color(0xFFFFD97D),
-                        pulse = 0.65f + 0.35f * kotlin.math.sin(twinklePhase),
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        "Crea tu próximo vídeo",
-                        style = ink(20f, FontWeight.Bold, Color.White).copy(letterSpacing = (-0.2).sp),
-                    )
-                    Spacer(Modifier.width(7.dp))
-                    Box(
-                        Modifier
-                            .size(20.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Color.White.copy(alpha = 0.2f))
-                            .border(0.75.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(6.dp)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Glyph(LucideIcons.ChevronRight, Color.White, size = 13.dp)
-                    }
-                }
-
-                Spacer(Modifier.height(12.dp))
-
-                // Primary action cards: New video (accented + mini Santa hat) and Edit photo (glass + bauble)
-                Row(
-                    Modifier.fillMaxWidth().height(98.dp).padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    CreateCard(
-                        label = "Nuevo vídeo",
-                        subtitle = "Clips, audio y texto",
-                        accent = true,
-                        modifier = Modifier.weight(1.55f),
-                        onClick = onNewVideo,
-                        ornament = {
-                            SantaHatMark(
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(top = 6.dp, end = 6.dp)
-                                    .size(22.dp, 17.dp),
-                                tilt = 16f,
-                            )
-                        },
-                    ) {
-                        Glyph(LucideIcons.Plus, Palette.OnAccent, size = 19.dp)
-                    }
-                    CreateCard(
-                        label = "Editar foto",
-                        subtitle = "Ajustes y collage",
-                        accent = false,
-                        modifier = Modifier.weight(1f),
-                        onClick = onCaptions,
-                        ornament = {
-                            BaubleMark(
-                                color = Color(0xFFE63946),
-                                twinkle = 0.65f + 0.35f * kotlin.math.cos(twinklePhase),
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(end = 10.dp)
-                                    .size(16.dp, 24.dp),
-                            )
-                        },
-                    ) {
-                        Glyph(LucideIcons.Image, Palette.Black, size = 17.dp)
-                    }
-                }
-                Spacer(Modifier.height(14.dp))
             }
         }
 
+        Spacer(Modifier.height(18.dp))
+
         if (projects.isNotEmpty()) {
             Row(
-                Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, bottom = 8.dp),
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Recientes", style = ink(14f, FontWeight.SemiBold, Color.White))
+                Box(
+                    Modifier
+                        .size(3.dp, 14.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(Palette.Accent),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "RECIENTES",
+                    style = ink(11.5f, FontWeight.Bold, Palette.Text).copy(letterSpacing = 1.6.sp),
+                )
                 Spacer(Modifier.width(6.dp))
                 Box(
                     Modifier
                         .size(4.dp)
                         .clip(androidx.compose.foundation.shape.CircleShape)
-                        .background(Color(0xFFFFD166).copy(alpha = 0.65f + 0.35f * kotlin.math.sin(twinklePhase * 1.4f))),
+                        .background(Palette.Gold.copy(alpha = 0.65f + 0.35f * kotlin.math.sin(twinklePhase * 1.4f))),
                 )
                 Spacer(Modifier.weight(1f))
                 Row(
@@ -899,112 +995,104 @@ private fun EditTab(
                         .padding(horizontal = 6.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Ver todos", style = ink(12.5f, FontWeight.Medium, Home.Muted))
+                    Text("Ver archivo", style = ink(12f, FontWeight.SemiBold, Palette.Accent))
                     Spacer(Modifier.width(2.dp))
-                    Glyph(LucideIcons.ChevronRight, Home.Muted, size = 14.dp)
+                    Glyph(LucideIcons.ChevronRight, Palette.Accent, size = 14.dp)
                 }
             }
-            Box(Modifier.fillMaxWidth()) {
-                LazyRow(
-                    contentPadding = PaddingValues(start = 16.dp, end = 64.dp),
-                    horizontalArrangement = Arrangement.spacedBy(9.dp),
-                ) {
-                    items(projects.take(12), key = { it.path }) { p -> StripTile(p) { onOpen(p) } }
-                }
-                Box(
-                    Modifier
-                        .align(Alignment.CenterEnd)
-                        .width(56.dp)
-                        .height(94.dp)
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(Home.Background.copy(alpha = 0f), Home.Background.copy(alpha = 0.9f)),
-                            ),
-                        ),
-                    contentAlignment = Alignment.CenterEnd,
-                ) {
-                    Box(
-                        Modifier
-                            .padding(end = 12.dp)
-                            .size(34.dp, 54.dp)
-                            .clip(RoundedCornerShape(9.dp))
-                            .background(Color(0xFF1A1D22))
-                            .border(0.75.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(9.dp))
-                            .clickable(onClick = onAllProjects),
-                        contentAlignment = Alignment.Center,
-                    ) { Glyph(LucideIcons.ChevronRight, Color.White, size = 19.dp, description = "Todos los proyectos") }
-                }
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                items(projects.take(12), key = { it.path }) { p -> StripTile(p) { onOpen(p) } }
             }
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(18.dp))
         }
 
-        // Tools grid with crisp section header, balanced dark tiles, uniform spacing and alignment
+        // 2-Column Horizontal Studio Tools Matrix (replaces CapCut's 3-col square icon grid)
         Row(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Herramientas", style = ink(14f, FontWeight.SemiBold, Color.White))
+            Box(
+                Modifier
+                    .size(3.dp, 14.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(Palette.Accent),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                "ESTUDIO DE HERRAMIENTAS",
+                style = ink(11.5f, FontWeight.Bold, Palette.Text).copy(letterSpacing = 1.6.sp),
+            )
             Spacer(Modifier.width(6.dp))
             SparkleStar(
-                color = Palette.Accent,
+                color = Palette.Gold,
                 pulse = 0.55f + 0.45f * kotlin.math.cos(twinklePhase * 0.9f),
                 modifier = Modifier.size(11.dp),
             )
         }
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp),
         ) {
-            SHORTCUTS.chunked(3).forEach { row ->
+            SHORTCUTS.chunked(2).forEach { row ->
                 Row(
                     Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(9.dp),
                 ) {
                     row.forEach { s ->
                         val price = NexCutEconomy.priceOf("tool:${s.id}")
-                        Column(
+                        val tileShape = RoundedCornerShape(14.dp)
+                        Row(
                             Modifier
                                 .weight(1f)
-                                .height(88.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0xFF111216))
-                                .border(0.75.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
+                                .height(60.dp)
+                                .clip(tileShape)
+                                .background(
+                                    Brush.linearGradient(listOf(Palette.SurfaceElevated, Palette.SurfaceCard)),
+                                )
+                                .border(0.75.dp, Palette.HairlineSubtle, tileShape)
                                 .clickable { onShortcut(s) }
-                                .padding(horizontal = 6.dp, vertical = 8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
+                                .padding(horizontal = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(9.dp),
                         ) {
                             Box(
                                 Modifier
-                                    .size(32.dp)
-                                    .clip(RoundedCornerShape(9.dp))
-                                    .background(Color(0xFF1B1E24)),
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(Palette.AccentSoft)
+                                    .border(0.6.dp, Palette.Accent.copy(alpha = 0.3f), RoundedCornerShape(10.dp)),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Glyph(s.icon, Color.White.copy(alpha = 0.94f), size = 18.dp)
+                                Glyph(s.icon, Palette.Gold, size = 17.dp)
                             }
-                            Spacer(Modifier.height(5.dp))
-                            Text(
-                                s.label,
-                                style = ink(11.5f, FontWeight.Medium, Color(0xFFE5E7EB)),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            CoinPriceBadge(price = price, compact = true)
+                            Column(
+                                Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    s.label,
+                                    style = ink(12.5f, FontWeight.SemiBold, Palette.Text),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                CoinPriceBadge(price = price, compact = true)
+                            }
                         }
                     }
-                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                    repeat(2 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(16.dp))
         RewardCodesCard(
             modifier = Modifier.padding(horizontal = 16.dp),
             compact = true,
             onMessage = { NexCutEconomy.lastNotice = it },
         )
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(20.dp))
     }
 }
 
@@ -1018,7 +1106,7 @@ private fun ToolsSheet(title: String, tools: List<Triple<String, String, String>
     Box(
         Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xEE07141A), Color(0xF5090A0D), Color(0xFA000000))))
+            .background(Brush.verticalGradient(listOf(Color(0xEE14110B), Color(0xF50B0B10), Color(0xFA060608))))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose),
         contentAlignment = Alignment.BottomCenter,
     ) {
@@ -1118,33 +1206,33 @@ private fun HeroArt(
         val w = size.width
         val h = size.height
 
-        // Deep winter obsidian sky with subtle evergreen, ruby and cyan depth
+        // Deep obsidian studio sky with warm champagne gold & subtle ruby ambiance
         drawRect(
             Brush.verticalGradient(
                 listOf(
-                    Color(0xFF0A1D29),
-                    Color(0xFF102832),
-                    Color(0xFF1B121D),
-                    Color(0xFF070709),
+                    Color(0xFF1B150B),
+                    Color(0xFF151210),
+                    Color(0xFF190E14),
+                    Color(0xFF0A090B),
                     page,
                 ),
                 startY = 0f,
                 endY = h,
             ),
         )
-        // Soft festive ambient glows
+        // Soft golden studio ambient glows
         drawCircle(
-            Brush.radialGradient(listOf(Color(0x3EFFD27D), Color.Transparent), Offset(w * 0.84f, h * 0.22f), w * 0.44f),
-            w * 0.44f,
+            Brush.radialGradient(listOf(Color(0x45D8B454), Color.Transparent), Offset(w * 0.84f, h * 0.22f), w * 0.48f),
+            w * 0.48f,
             Offset(w * 0.84f, h * 0.22f),
         )
         drawCircle(
-            Brush.radialGradient(listOf(Color(0x33D62839), Color.Transparent), Offset(w * 0.14f, h * 0.36f), w * 0.40f),
+            Brush.radialGradient(listOf(Color(0x2BC84B59), Color.Transparent), Offset(w * 0.14f, h * 0.36f), w * 0.40f),
             w * 0.40f,
             Offset(w * 0.14f, h * 0.36f),
         )
         drawCircle(
-            Brush.radialGradient(listOf(Color(0x2800CAE0), Color.Transparent), Offset(w * 0.56f, h * 0.26f), w * 0.42f),
+            Brush.radialGradient(listOf(Color(0x26F2D479), Color.Transparent), Offset(w * 0.56f, h * 0.26f), w * 0.42f),
             w * 0.42f,
             Offset(w * 0.56f, h * 0.26f),
         )
@@ -1184,9 +1272,9 @@ private fun HeroArt(
         drawPath(wirePath, Color.White.copy(alpha = 0.20f), style = Stroke(width = 1.6f))
 
         val bulbColors = listOf(
-            Color(0xFFFFD166),
-            Color(0xFFFF595E),
-            Color(0xFF00CAE0),
+            Color(0xFFF2D479),
+            Color(0xFFC84B59),
+            Color(0xFFD8B454),
             Color(0xFFFFF3C4),
         )
         val bulbCount = 11
@@ -1287,10 +1375,10 @@ private fun HeroArt(
         listOf(
             Triple(-0.045f, 0.085f, Color(0xFFFF595E)),
             Triple(0.052f, 0.092f, Color(0xFFFFD166)),
-            Triple(0.005f, 0.115f, Color(0xFF00CAE0)),
+            Triple(0.005f, 0.115f, Color(0xFFD8B454)),
             Triple(-0.025f, 0.165f, Color(0xFFFFE599)),
             Triple(0.035f, 0.178f, Color(0xFFFF595E)),
-            Triple(-0.008f, 0.238f, Color(0xFF9BF6FF)),
+            Triple(-0.008f, 0.238f, Color(0xFFFFE599)),
             Triple(0.024f, 0.258f, Color(0xFFFFD166)),
             Triple(-0.014f, 0.305f, Color(0xFFFF595E)),
         ).forEachIndexed { idx, (dx, dy, c) ->
@@ -1314,8 +1402,8 @@ private fun HeroArt(
         drawRoundRect(Color(0xFFC1121F), Offset(treeX - w * 0.088f, giftY), Size(w * 0.050f, h * 0.038f), CornerRadius(3f))
         drawRect(Color(0xFFFFD166), Offset(treeX - w * 0.066f, giftY), Size(3.5f, h * 0.038f))
         drawRect(Color(0xFFFFD166), Offset(treeX - w * 0.088f, giftY + h * 0.016f), Size(w * 0.050f, 3.2f))
-        drawRoundRect(Color(0xFF00778A), Offset(treeX + w * 0.034f, giftY + 4f), Size(w * 0.044f, h * 0.031f), CornerRadius(3f))
-        drawRect(Color(0xFFFFFFFF).copy(alpha = 0.85f), Offset(treeX + w * 0.053f, giftY + 4f), Size(3f, h * 0.031f))
+        drawRoundRect(Color(0xFF2F2614), Offset(treeX + w * 0.034f, giftY + 4f), Size(w * 0.044f, h * 0.031f), CornerRadius(3f))
+        drawRect(Palette.Gold.copy(alpha = 0.85f), Offset(treeX + w * 0.053f, giftY + 4f), Size(3f, h * 0.031f))
 
         // Crisp decorative snowflakes and twinkling stars
         val starPositions = listOf(
@@ -1518,13 +1606,13 @@ private fun CreateCard(
 private fun StripTile(p: ProjectSummary, onClick: () -> Unit) {
     val cover = rememberCover(p)
     val photo = isPhoto(p)
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(14.dp)
     Box(
         Modifier
-            .size(82.dp, 94.dp)
+            .size(90.dp, 114.dp)
             .clip(shape)
-            .background(Color(0xFF14161B))
-            .border(0.75.dp, Color.White.copy(alpha = 0.11f), shape)
+            .background(Palette.SurfaceCard)
+            .border(0.85.dp, Palette.Accent.copy(alpha = 0.26f), shape)
             .clickable(onClick = onClick),
     ) {
         if (cover != null) {
@@ -2055,8 +2143,8 @@ private object JustEdited {
 }
 
 /**
- * Refined dark bottom navigation bar with active cyan capsule indicator and subtle festive
- * pin-light accents along the top hairline.
+ * Detached floating obsidian-gold studio navigation capsule with active brushed-gold pill
+ * and a whisper-light breathing gold hairline rim.
  */
 @Composable
 private fun BottomBar(tab: Int, latest: ProjectSummary?, onTab: (Int) -> Unit) {
@@ -2068,68 +2156,71 @@ private fun BottomBar(tab: Int, latest: ProjectSummary?, onTab: (Int) -> Unit) {
         animationSpec = infiniteRepeatable(tween(durationMillis = 4_200, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "bar_twinkle",
     )
-    Column(Modifier.fillMaxWidth().background(Color(0xFF090A0D)).navigationBarsPadding()) {
-        Box(Modifier.fillMaxWidth().height(2.dp)) {
-            Box(Modifier.fillMaxWidth().height(1.dp).align(Alignment.Center).background(Color.White.copy(alpha = 0.09f)))
-            Canvas(Modifier.fillMaxSize()) {
-                val dotColors = listOf(Color(0xFFFFD166), Color(0xFFFF595E), Color(0xFF00CAE0))
-                val count = 9
-                for (i in 1 until count) {
-                    val x = size.width * (i.toFloat() / count)
-                    val a = 0.20f + 0.55f * (0.5f + 0.5f * kotlin.math.sin(barPhase + i * 0.9f))
-                    drawCircle(dotColors[i % dotColors.size].copy(alpha = a), 2.1f, Offset(x, size.height / 2f))
-                }
-            }
-        }
+    val rimAlpha = 0.28f + 0.14f * (0.5f + 0.5f * kotlin.math.sin(barPhase))
+    // Detached floating obsidian-gold studio navigation capsule (distinct from CapCut's flat bar)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .background(Brush.verticalGradient(listOf(Color.Transparent, Palette.Black.copy(alpha = 0.92f), Palette.Black)))
+            .navigationBarsPadding()
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        val barShape = RoundedCornerShape(26.dp)
         Row(
-            Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 8.dp),
+            Modifier
+                .fillMaxWidth()
+                .widthIn(max = 460.dp)
+                .height(62.dp)
+                .clip(barShape)
+                .background(Brush.verticalGradient(listOf(Color(0xF51A1922), Color(0xFA101016))))
+                .border(0.9.dp, Palette.Accent.copy(alpha = rimAlpha), barShape)
+                .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             listOf(
-                Triple("Editar", LucideIcons.Scissors, 0),
-                Triple("Proyectos", LucideIcons.Folder, 1),
+                Triple("Estudio", LucideIcons.Scissors, 0),
+                Triple("Archivo", LucideIcons.Folder, 1),
                 Triple("Ajustes", LucideIcons.Settings2, 2),
             ).forEach { (label, icon, i) ->
                 val on = tab == i
-                Column(
+                val pillShape = RoundedCornerShape(20.dp)
+                Row(
                     Modifier
                         .weight(1f)
                         .fillMaxSize()
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { onTab(i) },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
+                        .clip(pillShape)
+                        .background(
+                            if (on) Brush.horizontalGradient(listOf(Color(0xFFF0D278), Color(0xFFD8B454)))
+                            else Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent)),
+                        )
+                        .clickable { onTab(i) }
+                        .padding(horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(
-                        Modifier
-                            .width(48.dp)
-                            .height(28.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(if (on) Palette.Accent.copy(alpha = 0.16f) else Color.Transparent),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        when {
-                            i == 1 && on -> Glyph(MaterialIcons.FolderFill, Palette.Accent, size = 21.dp)
-                            i == 0 && on -> Glyph(MaterialIcons.ContentCut, Palette.Accent, size = 20.dp)
-                            i == 1 && cover != null -> Image(
-                                cover.asImageBitmap(),
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .size(21.dp)
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .border(0.75.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(6.dp)),
-                            )
-                            else -> Glyph(icon, if (on) Palette.Accent else Color(0xFF8C8F98), size = 20.dp)
-                        }
+                    val iconTint = if (on) Palette.OnAccent else Color(0xFF9F9A8C)
+                    when {
+                        i == 1 && on -> Glyph(MaterialIcons.FolderFill, iconTint, size = 18.dp)
+                        i == 0 && on -> Glyph(MaterialIcons.ContentCut, iconTint, size = 17.dp)
+                        i == 1 && cover != null -> Image(
+                            cover.asImageBitmap(),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(19.dp)
+                                .clip(RoundedCornerShape(5.dp))
+                                .border(0.75.dp, Palette.Accent.copy(alpha = 0.35f), RoundedCornerShape(5.dp)),
+                        )
+                        else -> Glyph(icon, iconTint, size = 18.dp)
                     }
-                    Spacer(Modifier.height(3.dp))
+                    Spacer(Modifier.width(6.dp))
                     Text(
                         label,
                         style = ink(
-                            11f,
-                            if (on) FontWeight.SemiBold else FontWeight.Normal,
-                            if (on) Palette.Accent else Color(0xFF8C8F98),
+                            12f,
+                            if (on) FontWeight.Bold else FontWeight.Medium,
+                            if (on) Palette.OnAccent else Color(0xFF9F9A8C),
                         ),
                         maxLines = 1,
                     )

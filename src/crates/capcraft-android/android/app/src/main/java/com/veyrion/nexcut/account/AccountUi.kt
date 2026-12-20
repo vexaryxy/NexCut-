@@ -348,7 +348,7 @@ internal fun NexCutTextField(
             .fillMaxWidth()
             .height(if (singleLine) 52.dp else 94.dp)
             .clip(shape)
-            .background(if (focused) Color(0xFF12161D) else Palette.SurfaceDark)
+            .background(if (focused) Palette.SurfaceElevated else Palette.SurfaceDark)
             .border(
                 width = if (focused) 1.25.dp else 0.75.dp,
                 color = if (focused) Palette.Accent else Palette.HairlineStrong,
@@ -414,7 +414,7 @@ fun AuthGateScreen() {
             .background(Palette.Black),
         contentAlignment = Alignment.TopCenter,
     ) {
-        // Subtle ambient cyan glow at top
+        // Subtle ambient champagne-gold glow at top
         Canvas(Modifier.fillMaxSize()) {
             val c = Offset(size.width * 0.5f, size.height * 0.14f)
             drawCircle(
@@ -574,7 +574,7 @@ private fun AuthForms(
                 Modifier
                     .fillMaxWidth()
                     .clip(tabShape)
-                    .background(Color(0xFF12141A))
+                    .background(Palette.SurfaceDark)
                     .border(0.75.dp, Palette.HairlineSubtle, tabShape)
                     .padding(4.dp),
             ) {
@@ -621,8 +621,8 @@ private fun AuthForms(
                 Modifier
                     .fillMaxWidth()
                     .clip(cardShape)
-                    .background(Color(0xFF101218))
-                    .border(0.75.dp, Color.White.copy(alpha = 0.09f), cardShape)
+                    .background(Palette.SurfaceCard)
+                    .border(0.75.dp, Palette.HairlineStrong, cardShape)
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -917,8 +917,8 @@ private fun AuthForms(
                 Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0xFF10171D))
-                    .border(0.75.dp, Palette.Gold.copy(alpha = 0.25f), RoundedCornerShape(14.dp))
+                    .background(Palette.SurfaceElevated)
+                    .border(0.75.dp, Palette.Gold.copy(alpha = 0.28f), RoundedCornerShape(14.dp))
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

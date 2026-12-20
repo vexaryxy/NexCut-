@@ -343,9 +343,9 @@ fun RewardCodesCard(
                     Modifier
                         .weight(1f)
                         .height(if (compact) 42.dp else 46.dp)
-                        .clip(RoundedCornerShape(Radii.Control))
+                        .clip(RoundedCornerShape(Radii.Button))
                         .background(Palette.Gold.copy(alpha = 0.14f))
-                        .border(0.9.dp, Palette.Gold.copy(alpha = 0.55f), RoundedCornerShape(Radii.Control))
+                        .border(0.9.dp, Palette.Gold.copy(alpha = 0.55f), RoundedCornerShape(Radii.Button))
                         .clickable(enabled = !NexCutEconomy.busy) { showRedeemDialog = true },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -600,7 +600,7 @@ fun CodeRewardCelebrationDialog(
             val speed = 0.45f + ((idx * 17) % 10) * 0.06f
             val color = when (idx % 4) {
                 0 -> Color(0xFFFFD166)
-                1 -> Color(0xFF00CAE0)
+                1 -> Color(0xFFD8B454)
                 2 -> Color(0xFFFFF3B0)
                 else -> Color(0xFFFF9F43)
             }

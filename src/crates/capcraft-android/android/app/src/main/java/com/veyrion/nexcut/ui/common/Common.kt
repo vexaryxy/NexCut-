@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
@@ -72,7 +73,7 @@ fun Modifier.pressScale(
     }
 }
 
-/** Consistent primary action button with tactile press feedback. */
+/** Consistent primary action button with brushed champagne gold sheen and tactile feedback. */
 @Composable
 fun PrimaryButton(
     label: String,
@@ -82,32 +83,43 @@ fun PrimaryButton(
     onClick: () -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
-    val fill = when {
-        destructive && enabled -> Palette.Danger
-        destructive -> Palette.Danger.copy(alpha = 0.42f)
-        enabled -> Palette.Accent
-        else -> Palette.Accent.copy(alpha = 0.36f)
+    val shape = RoundedCornerShape(Radii.Button)
+    val brush = when {
+        destructive && enabled -> Brush.horizontalGradient(listOf(Color(0xFFE55353), Color(0xFFB83232)))
+        destructive -> Brush.horizontalGradient(listOf(Palette.Danger.copy(alpha = 0.42f), Palette.Danger.copy(alpha = 0.34f)))
+        enabled -> Brush.horizontalGradient(listOf(Color(0xFFF0D278), Color(0xFFD8B454), Color(0xFFC29A38)))
+        else -> Brush.horizontalGradient(listOf(Palette.Accent.copy(alpha = 0.28f), Palette.Accent.copy(alpha = 0.22f)))
+    }
+    val rimColor = when {
+        destructive && enabled -> Color(0xFFFF8F8F).copy(alpha = 0.4f)
+        enabled -> Color(0xFFFFF3C4).copy(alpha = 0.52f)
+        else -> Palette.HairlineSubtle
     }
     val inkColor = when {
         destructive -> Color.White
         enabled -> Palette.OnAccent
-        else -> Color.White.copy(alpha = 0.65f)
+        else -> Color.White.copy(alpha = 0.55f)
     }
     Box(
         modifier
-            .height(46.dp)
-            .pressScale(source, 0.97f)
-            .clip(RoundedCornerShape(Radii.Button))
-            .background(fill)
+            .height(48.dp)
+            .pressScale(source, 0.968f)
+            .clip(shape)
+            .background(brush)
+            .border(0.75.dp, rimColor, shape)
             .clickable(interactionSource = source, indication = null, enabled = enabled, onClick = onClick)
             .padding(horizontal = 18.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, style = Type.BodyStrong.copy(color = inkColor, fontSize = 14.5.sp), maxLines = 1)
+        Text(
+            label,
+            style = Type.BodyStrong.copy(color = inkColor, fontSize = 14.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.2.sp),
+            maxLines = 1,
+        )
     }
 }
 
-/** Consistent secondary button matching NexCut's dark obsidian card style. */
+/** Consistent secondary button matching NEXCUT's matte obsidian & subtle gold bevel. */
 @Composable
 fun SecondaryButton(
     label: String,
@@ -119,11 +131,11 @@ fun SecondaryButton(
     val shape = RoundedCornerShape(Radii.Button)
     Box(
         modifier
-            .height(46.dp)
-            .pressScale(source, 0.97f)
+            .height(48.dp)
+            .pressScale(source, 0.968f)
             .clip(shape)
-            .background(Palette.Card)
-            .border(0.75.dp, Palette.HairlineSubtle, shape)
+            .background(Brush.verticalGradient(listOf(Color(0xFF1F1F29), Color(0xFF15151C))))
+            .border(0.75.dp, if (enabled) Palette.HairlineStrong else Palette.HairlineSubtle, shape)
             .clickable(interactionSource = source, indication = null, enabled = enabled, onClick = onClick)
             .padding(horizontal = 18.dp),
         contentAlignment = Alignment.Center,
@@ -132,7 +144,8 @@ fun SecondaryButton(
             label,
             style = Type.BodyStrong.copy(
                 color = if (enabled) Palette.Text else Palette.TextTertiary,
-                fontSize = 14.5.sp,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
             ),
             maxLines = 1,
         )
@@ -169,19 +182,19 @@ fun ActionSheet(
                     .widthIn(max = 560.dp)
                     .clip(sheetShape)
                     .background(Palette.SurfaceElevated)
-                    .border(0.75.dp, Palette.HairlineSubtle, sheetShape)
+                    .border(0.9.dp, Palette.HairlineStrong, sheetShape)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                     .navigationBarsPadding()
                     .padding(bottom = 14.dp),
             ) {
-                // Sheet grabber handle
+                // Gold-tinted sheet grabber bar
                 Box(
                     Modifier
                         .align(Alignment.CenterHorizontally)
-                        .padding(top = 10.dp, bottom = 6.dp)
-                        .size(38.dp, 4.dp)
+                        .padding(top = 11.dp, bottom = 6.dp)
+                        .size(42.dp, 3.5.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.22f)),
+                        .background(Palette.Accent.copy(alpha = 0.52f)),
                 )
                 if (title != null || body != null) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {

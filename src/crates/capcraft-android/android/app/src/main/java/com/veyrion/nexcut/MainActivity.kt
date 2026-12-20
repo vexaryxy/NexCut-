@@ -48,6 +48,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -193,38 +195,67 @@ private fun NexCutSplash() {
         label = "splash_bar",
     )
     val glowPulse by shimmer.animateFloat(
-        initialValue = 0.7f,
+        initialValue = 0.72f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(durationMillis = 1600, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(tween(durationMillis = 1800, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "splash_glow",
     )
+    val irisAngle by shimmer.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(durationMillis = 8000, easing = LinearEasing), RepeatMode.Restart),
+        label = "splash_iris",
+    )
 
-    Box(Modifier.fillMaxSize().background(Palette.Black), contentAlignment = Alignment.Center) {
-        // Subtle ambient winter glow + whisper-light drifting stars
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(Color(0xFF0A0907), Palette.Black, Color(0xFF090806)))),
+        contentAlignment = Alignment.Center,
+    ) {
+        // Luxury cinema aperture rings + warm champagne vignette + delicate winter stars
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
-            val center = Offset(w / 2f, h * 0.47f)
+            val center = Offset(w / 2f, h * 0.46f)
             drawCircle(
                 Brush.radialGradient(
-                    listOf(Palette.Accent.copy(alpha = 0.14f * glowPulse), Color.Transparent),
+                    listOf(Palette.Accent.copy(alpha = 0.17f * glowPulse), Color.Transparent),
                     center,
-                    w * 0.48f,
+                    w * 0.56f,
                 ),
-                w * 0.48f,
+                w * 0.56f,
                 center,
             )
-            // Delicate sparse four-point stars around the logo
+            // Architectural concentric lens hairlines
+            val rInner = w * 0.28f
+            val rOuter = w * 0.36f
+            drawCircle(Palette.Accent.copy(alpha = 0.13f), rInner, center, style = Stroke(width = 1.dp.toPx()))
+            drawCircle(Color.White.copy(alpha = 0.05f), rOuter, center, style = Stroke(width = 0.75.dp.toPx()))
+            // Rotating brushed champagne gold iris arc
+            drawArc(
+                brush = Brush.sweepGradient(
+                    colors = listOf(Color.Transparent, Palette.Gold.copy(alpha = 0.78f), Color.Transparent),
+                    center = center,
+                ),
+                startAngle = irisAngle,
+                sweepAngle = 115f,
+                useCenter = false,
+                topLeft = Offset(center.x - rInner, center.y - rInner),
+                size = androidx.compose.ui.geometry.Size(rInner * 2f, rInner * 2f),
+                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round),
+            )
+            // Delicate sparse four-point stars
             listOf(
-                Triple(0.24f, 0.34f, 5f),
-                Triple(0.76f, 0.38f, 4.5f),
-                Triple(0.20f, 0.62f, 3.8f),
-                Triple(0.80f, 0.60f, 4.2f),
+                Triple(0.22f, 0.30f, 5f),
+                Triple(0.78f, 0.34f, 4.5f),
+                Triple(0.18f, 0.64f, 3.8f),
+                Triple(0.82f, 0.62f, 4.2f),
             ).forEachIndexed { idx, (sx, sy, r) ->
-                val a = 0.22f + 0.40f * ((idx % 2) * (1f - glowPulse) + (1 - idx % 2) * glowPulse)
+                val a = 0.20f + 0.42f * ((idx % 2) * (1f - glowPulse) + (1 - idx % 2) * glowPulse)
                 val cx = w * sx
                 val cy = h * sy
-                val inner = r * 0.28f
+                val inner = r * 0.26f
                 val path = Path().apply {
                     moveTo(cx, cy - r)
                     lineTo(cx + inner, cy - inner)
@@ -236,7 +267,7 @@ private fun NexCutSplash() {
                     lineTo(cx - inner, cy - inner)
                     close()
                 }
-                drawPath(path, Color(0xFFFFF3C4).copy(alpha = a))
+                drawPath(path, Palette.Gold.copy(alpha = a))
             }
         }
 
@@ -248,45 +279,60 @@ private fun NexCutSplash() {
                 painter = painterResource(R.drawable.ic_launcher_foreground),
                 contentDescription = "NexCut",
                 modifier = Modifier
-                    .size(144.dp)
+                    .size(136.dp)
                     .graphicsLayer {
                         alpha = logoAlpha
                         scaleX = logoScale
                         scaleY = logoScale
                     },
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(10.dp))
             Text(
                 "NEXCUT",
                 style = Type.Display.copy(
-                    color = Color.White,
-                    fontSize = 26.sp,
+                    color = Palette.Text,
+                    fontSize = 28.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 6.sp,
+                    letterSpacing = 9.sp,
                 ),
                 modifier = Modifier.graphicsLayer {
                     alpha = wordAlpha
                     translationY = wordOffsetY
                 },
             )
-            Spacer(Modifier.height(18.dp))
-            // Minimal animated loading hairline
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "ESTUDIO PROFESIONAL · VEYRION",
+                style = Type.Tiny.copy(
+                    color = Palette.Accent.copy(alpha = 0.85f),
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 3.sp,
+                ),
+                modifier = Modifier.graphicsLayer {
+                    alpha = wordAlpha
+                    translationY = wordOffsetY
+                },
+            )
+            Spacer(Modifier.height(24.dp))
+            // Brushed gold hairline loader
             Box(
                 Modifier
-                    .width(92.dp)
+                    .width(108.dp)
                     .height(2.5.dp)
                     .clip(RoundedCornerShape(2.dp))
-                    .background(Color.White.copy(alpha = 0.12f))
+                    .background(Color.White.copy(alpha = 0.08f))
                     .graphicsLayer { alpha = wordAlpha },
             ) {
                 Canvas(Modifier.fillMaxSize()) {
-                    val seg = size.width * 0.42f
+                    val seg = size.width * 0.44f
                     val startX = (size.width + seg) * barProgress - seg
                     drawLine(
-                        color = Palette.Accent,
+                        brush = Brush.horizontalGradient(listOf(Color.Transparent, Palette.Gold, Palette.Accent, Color.Transparent)),
                         start = Offset(startX.coerceIn(0f, size.width), size.height / 2f),
                         end = Offset((startX + seg).coerceIn(0f, size.width), size.height / 2f),
                         strokeWidth = size.height,
+                        cap = StrokeCap.Round,
                     )
                 }
             }

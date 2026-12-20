@@ -5,9 +5,12 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -22,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
@@ -29,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -42,9 +47,11 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.findRootCoordinates
@@ -183,7 +190,7 @@ fun EditorScreen(path: String, incoming: List<Uri>, then: String? = null, close:
                     }
                 }
             }
-            Box(Modifier.fillMaxWidth().background(Palette.Timeline).navigationBarsPadding()) { Dock(vm) }
+            Box(Modifier.fillMaxWidth().background(Palette.EditorTop).navigationBarsPadding()) { Dock(vm) }
         }
         PanelHost(vm)
         if (vm.recording && vm.prompter.isNotBlank()) Teleprompter(vm.prompter)
@@ -223,72 +230,118 @@ fun EditorScreen(path: String, incoming: List<Uri>, then: String? = null, close:
 
 /** Sizes shared by the editor's parts. */
 object EditorMetrics {
-    val TopBarHeight = 50.dp
-    val PlayBarHeight = 40.dp
+    val TopBarHeight = 52.dp
+    val PlayBarHeight = 54.dp
     val TimelineHeight = 236.dp
-    val DockHeight = 70.dp
+    val DockHeight = 76.dp
 }
 
 @Composable
 private fun TopBar(vm: EditorViewModel, onClose: () -> Unit, onExport: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().height(EditorMetrics.TopBarHeight).padding(horizontal = 4.dp),
+        Modifier
+            .fillMaxWidth()
+            .height(EditorMetrics.TopBarHeight)
+            .background(Palette.EditorTop)
+            .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.padding(start = 6.dp).size(44.dp, 50.dp).clickable(onClick = onClose), contentAlignment = Alignment.Center) {
-            Glyph(LucideIcons.X, Palette.DockText, size = 26.dp, description = "Cerrar")
+        val btnShape = RoundedCornerShape(11.dp)
+        Box(
+            Modifier
+                .size(36.dp)
+                .clip(btnShape)
+                .background(Palette.SurfaceCard)
+                .border(0.75.dp, Palette.HairlineSubtle, btnShape)
+                .clickable(onClick = onClose),
+            contentAlignment = Alignment.Center,
+        ) {
+            Glyph(LucideIcons.X, Palette.DockText, size = 19.dp, description = "Cerrar")
         }
-        // finding a tool by its name, beside the close button as the reference has it
-        Box(Modifier.size(44.dp, 50.dp).clickable { vm.stop(); vm.toolSearch = true }, contentAlignment = Alignment.Center) {
-            Glyph(LucideIcons.Search, Palette.DockText, size = 24.dp, description = "Buscar herramienta")
+        Spacer(Modifier.width(7.dp))
+        // finding a tool by its name, framed as a gold-accented studio command trigger
+        Box(
+            Modifier
+                .size(36.dp)
+                .clip(btnShape)
+                .background(Palette.SurfaceCard)
+                .border(0.75.dp, Palette.HairlineStrong, btnShape)
+                .clickable { vm.stop(); vm.toolSearch = true },
+            contentAlignment = Alignment.Center,
+        ) {
+            Glyph(LucideIcons.Search, Palette.Gold, size = 17.dp, description = "Buscar herramienta")
+        }
+        Spacer(Modifier.weight(1f))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Box(Modifier.size(4.dp).clip(CircleShape).background(Palette.Gold))
+            Text(
+                "NEXCUT",
+                style = Type.Caption.copy(
+                    color = Palette.DockText.copy(alpha = 0.72f),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 2.2.sp,
+                ),
+                maxLines = 1,
+            )
         }
         Spacer(Modifier.weight(1f))
         val t = vm.timeline
         val short = t?.let { min(it.width.toInt(), it.height.toInt()) } ?: 1080
+        val resShape = RoundedCornerShape(10.dp)
         Row(
             Modifier
-                .height(32.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .background(Palette.Chip)
+                .height(34.dp)
+                .clip(resShape)
+                .background(Palette.SurfaceElevated)
+                .border(0.75.dp, Palette.HairlineStrong, resShape)
                 .clickable { vm.panel = null; vm.exportSheet = true }
-                .padding(start = 12.dp, end = 8.dp),
+                .padding(start = 10.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 if (vm.exportGif) "GIF" else resolutionLabel(vm.exportResolution ?: short),
-                style = Type.BodyStrong.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
+                style = Type.BodyStrong.copy(color = Palette.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
             )
-            Glyph(MaterialIcons.ArrowDropDown, Palette.Text, size = 20.dp)
+            Glyph(MaterialIcons.ArrowDropDown, Palette.Gold, size = 18.dp)
         }
-        Spacer(Modifier.width(9.dp))
+        Spacer(Modifier.width(8.dp))
         val expRes = exportResolutionOf(vm)
         val expPrice = com.veyrion.nexcut.account.NexCutEconomy.priceOf(
             com.veyrion.nexcut.account.NexCutEconomy.exportPriceKey(vm.exportGif, vm.exportPhoto, expRes),
         )
+        val expShape = RoundedCornerShape(10.dp)
         Row(
             Modifier
-                .height(32.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .background(Palette.Accent)
+                .height(34.dp)
+                .clip(expShape)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(Color(0xFFF2D479), Color(0xFFD8B454), Color(0xFFB89130)),
+                    ),
+                )
+                .border(0.6.dp, Color(0xFFFFF3C4).copy(alpha = 0.55f), expShape)
                 .clickable(onClick = onExport)
-                .padding(horizontal = 10.dp),
+                .padding(start = 10.dp, end = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            Text("Exportar", style = Type.BodyStrong.copy(color = Palette.OnAccent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold))
+            Text("Exportar", style = Type.BodyStrong.copy(color = Palette.OnAccent, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold))
             Row(
                 Modifier
                     .clip(RoundedCornerShape(50))
-                    .background(Color(0x40000000))
+                    .background(Color(0x2E141005))
                     .padding(horizontal = 5.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 com.veyrion.nexcut.account.NexCoinMark(size = 10.dp)
-                Text("$expPrice", style = Type.Tiny.copy(color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold))
+                Text("$expPrice", style = Type.Tiny.copy(color = Palette.OnAccent, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold))
             }
         }
-        Spacer(Modifier.width(16.dp))
     }
 }
 
@@ -324,7 +377,8 @@ fun Preview(vm: EditorViewModel, modifier: Modifier) {
         Box(
             Modifier
                 .size(with(density) { shownW.toDp() }, with(density) { shownH.toDp() })
-                .background(Color.Black),
+                .background(Color.Black)
+                .border(0.75.dp, Palette.HairlineSubtle),
         ) {
             image?.let { Image(it, contentDescription = null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize()) }
             // while drawing, the finger draws on the frame instead of moving what is on it
@@ -342,9 +396,34 @@ fun Preview(vm: EditorViewModel, modifier: Modifier) {
             } else if (!vm.fullscreen) {
                 PreviewOverlay(vm, Modifier.fillMaxSize())
             }
+            // Subtle champagne-gold cinema viewfinder corner brackets framing the monitor
+            if (!vm.fullscreen && vm.panel == null) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val len = 14.dp.toPx().coerceAtMost(size.minDimension * 0.16f)
+                    val pad = 6.dp.toPx()
+                    val stroke = 1.5.dp.toPx()
+                    val col = Palette.Gold.copy(alpha = 0.55f)
+                    // Top-left
+                    drawLine(col, Offset(pad, pad), Offset(pad + len, pad), stroke)
+                    drawLine(col, Offset(pad, pad), Offset(pad, pad + len), stroke)
+                    // Top-right
+                    drawLine(col, Offset(size.width - pad, pad), Offset(size.width - pad - len, pad), stroke)
+                    drawLine(col, Offset(size.width - pad, pad), Offset(size.width - pad, pad + len), stroke)
+                    // Bottom-left
+                    drawLine(col, Offset(pad, size.height - pad), Offset(pad + len, size.height - pad), stroke)
+                    drawLine(col, Offset(pad, size.height - pad), Offset(pad, size.height - pad - len), stroke)
+                    // Bottom-right
+                    drawLine(col, Offset(size.width - pad, size.height - pad), Offset(size.width - pad - len, size.height - pad), stroke)
+                    drawLine(col, Offset(size.width - pad, size.height - pad), Offset(size.width - pad, size.height - pad - len), stroke)
+                }
+            }
         }
         if (t.rows.all { it.clips.isEmpty() }) {
-            Text("Añade contenido para empezar a editar", style = Type.Small)
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("Añade contenido para empezar a editar", style = Type.Small.copy(color = Palette.DockText))
+                Spacer(Modifier.height(4.dp))
+                Text("Monitor NEXCUT Studio", style = Type.Caption.copy(color = Palette.Gold.copy(alpha = 0.65f), letterSpacing = 1.2.sp))
+            }
         }
     }
 }
@@ -509,48 +588,149 @@ private fun rememberFrames(vm: EditorViewModel, width: Int, height: Int): ImageB
 @Composable
 private fun PlayBar(vm: EditorViewModel) {
     val t = vm.timeline
-    Row(
-        Modifier.fillMaxWidth().height(EditorMetrics.PlayBarHeight).padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    val consoleShape = RoundedCornerShape(18.dp)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(EditorMetrics.PlayBarHeight)
+            .background(Palette.EditorTop)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).clickable { vm.fullscreen = true }, contentAlignment = Alignment.Center) {
-                Glyph(LucideIcons.Expand, Palette.DockText, size = 24.dp, description = "Pantalla completa")
-            }
-        }
-        Box(Modifier.size(44.dp).clickable { vm.togglePlay() }, contentAlignment = Alignment.Center) {
-            Glyph(if (vm.playing) LucideIcons.Pause else LucideIcons.Play, Palette.DockText, size = 28.dp, description = if (vm.playing) "Pausa" else "Reproducir")
-        }
-        Row(Modifier.weight(1f), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-            val canUndo = t?.canUndo == true
-            val canRedo = t?.canRedo == true
-            val sel = vm.selectedClip
-            if (sel == null) {
-                // the linkage switch: what sits over a main clip follows it, or stays put
-                Box(Modifier.size(36.dp).clickable { vm.toggleLinkage() }, contentAlignment = Alignment.Center) {
-                    LinkageGlyph(vm.linkageOn)
-                }
-            }
-            if (sel != null && sel.kind != "layer") {
-                val onKey = sel.keysUs.any { kotlin.math.abs(sel.startUs + it - vm.playhead) <= 34_000 }
-                val inside = vm.playhead >= sel.startUs && vm.playhead <= sel.startUs + sel.durationUs
+        Row(
+            Modifier
+                .fillMaxSize()
+                .clip(consoleShape)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(Palette.SurfaceCard, Palette.SurfaceElevated, Palette.SurfaceCard),
+                    ),
+                )
+                .border(0.75.dp, Palette.HairlineStrong, consoleShape)
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 Box(
-                    Modifier.size(36.dp).clickable(enabled = inside) { vm.stop(); vm.edit { toggleKeyframe(sel.id, vm.playhead) } },
+                    Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(Palette.SurfaceCard)
+                        .border(0.6.dp, Palette.HairlineSubtle, CircleShape)
+                        .clickable { vm.fullscreen = true },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Glyph(
-                        if (onKey) LucideIcons.DiamondMinus else LucideIcons.DiamondPlus,
-                        if (!inside) Palette.Disabled else if (onKey) Palette.Accent else Palette.DockText,
-                        size = 24.dp,
-                        description = if (onKey) "Quitar fotograma clave" else "Añadir fotograma clave",
+                    Glyph(LucideIcons.Expand, Palette.DockText, size = 16.dp, description = "Pantalla completa")
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        clock(vm.playhead),
+                        style = Type.Tiny.copy(
+                            color = Palette.Text,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                        ),
+                        maxLines = 1,
+                    )
+                    Text(
+                        " / ${clock(t?.durationUs ?: 0)}",
+                        style = Type.Tiny.copy(
+                            color = Palette.TextSecondary,
+                            fontSize = 10.5.sp,
+                        ),
+                        maxLines = 1,
                     )
                 }
             }
-            Box(Modifier.size(36.dp).clickable(enabled = canUndo) { vm.stop(); vm.step(back = true) }, contentAlignment = Alignment.Center) {
-                Glyph(LucideIcons.Undo2, if (canUndo) Palette.DockText else Palette.Disabled, size = 23.dp, description = "Deshacer")
+            // Signature circular brushed-gold play/pause trigger
+            Box(
+                Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.linearGradient(
+                            listOf(Color(0xFFF2D479), Color(0xFFD8B454), Color(0xFFB89130)),
+                        ),
+                    )
+                    .border(0.75.dp, Color(0xFFFFF3C4).copy(alpha = 0.65f), CircleShape)
+                    .clickable { vm.togglePlay() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Glyph(
+                    if (vm.playing) LucideIcons.Pause else LucideIcons.Play,
+                    Palette.OnAccent,
+                    size = 19.dp,
+                    description = if (vm.playing) "Pausa" else "Reproducir",
+                )
             }
-            Box(Modifier.size(36.dp).clickable(enabled = canRedo) { vm.stop(); vm.step(back = false) }, contentAlignment = Alignment.Center) {
-                Glyph(LucideIcons.Redo2, if (canRedo) Palette.DockText else Palette.Disabled, size = 23.dp, description = "Rehacer")
+            Row(
+                Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val canUndo = t?.canUndo == true
+                val canRedo = t?.canRedo == true
+                val sel = vm.selectedClip
+                if (sel == null) {
+                    // the linkage switch: what sits over a main clip follows it, or stays put
+                    Box(
+                        Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(if (vm.linkageOn) Palette.AccentSoft else Palette.SurfaceCard)
+                            .border(0.6.dp, if (vm.linkageOn) Palette.Accent.copy(alpha = 0.45f) else Palette.HairlineSubtle, CircleShape)
+                            .clickable { vm.toggleLinkage() },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        LinkageGlyph(vm.linkageOn)
+                    }
+                }
+                if (sel != null && sel.kind != "layer") {
+                    val onKey = sel.keysUs.any { kotlin.math.abs(sel.startUs + it - vm.playhead) <= 34_000 }
+                    val inside = vm.playhead >= sel.startUs && vm.playhead <= sel.startUs + sel.durationUs
+                    Box(
+                        Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(if (onKey) Palette.AccentSoft else Palette.SurfaceCard)
+                            .border(0.6.dp, if (onKey) Palette.Accent.copy(alpha = 0.55f) else Palette.HairlineSubtle, CircleShape)
+                            .clickable(enabled = inside) { vm.stop(); vm.edit { toggleKeyframe(sel.id, vm.playhead) } },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Glyph(
+                            if (onKey) LucideIcons.DiamondMinus else LucideIcons.DiamondPlus,
+                            if (!inside) Palette.Disabled else if (onKey) Palette.Gold else Palette.DockText,
+                            size = 18.dp,
+                            description = if (onKey) "Quitar fotograma clave" else "Añadir fotograma clave",
+                        )
+                    }
+                }
+                Box(
+                    Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(Palette.SurfaceCard)
+                        .border(0.6.dp, Palette.HairlineSubtle, CircleShape)
+                        .clickable(enabled = canUndo) { vm.stop(); vm.step(back = true) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Glyph(LucideIcons.Undo2, if (canUndo) Palette.DockText else Palette.Disabled, size = 16.dp, description = "Deshacer")
+                }
+                Box(
+                    Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(Palette.SurfaceCard)
+                        .border(0.6.dp, Palette.HairlineSubtle, CircleShape)
+                        .clickable(enabled = canRedo) { vm.stop(); vm.step(back = false) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Glyph(LucideIcons.Redo2, if (canRedo) Palette.DockText else Palette.Disabled, size = 16.dp, description = "Rehacer")
+                }
             }
         }
     }
@@ -566,9 +746,9 @@ private fun LinkageGlyph(on: Boolean) {
     val label = if (on) "ON" else "OFF"
     androidx.compose.foundation.Canvas(Modifier.size(26.dp)) {
         val stroke = androidx.compose.ui.graphics.drawscope.Stroke(1.6.dp.toPx())
-        val tint = Palette.DockText
+        val tint = if (on) Palette.Gold else Palette.DockText
         val r = androidx.compose.ui.geometry.CornerRadius(2.5.dp.toPx())
-        drawRoundRect(tint, Offset(1.dp.toPx(), 1.dp.toPx()), androidx.compose.ui.geometry.Size(12.dp.toPx(), 13.dp.toPx()), r, style = stroke)
+        drawRoundRect(tint, Offset(1.dp.toPx(), 1.dp.toPx()), Size(12.dp.toPx(), 13.dp.toPx()), r, style = stroke)
         // the second frame: its left edge a bracket, open where the first one shows through
         val x0 = 9.dp.toPx()
         val y0 = 7.dp.toPx()
@@ -576,7 +756,7 @@ private fun LinkageGlyph(on: Boolean) {
         val y1 = 22.dp.toPx()
         val w = 1.6.dp.toPx()
         // the front frame hides the back one where they overlap
-        drawRect(Palette.EditorTop, Offset(x0 - w / 2, y0 - w / 2), androidx.compose.ui.geometry.Size(x1 - x0 + w, y1 - y0 + w))
+        drawRect(Palette.SurfaceCard, Offset(x0 - w / 2, y0 - w / 2), Size(x1 - x0 + w, y1 - y0 + w))
         drawLine(tint, Offset(x0 + 3.dp.toPx(), y0), Offset(x1, y0), w)
         drawLine(tint, Offset(x1, y0), Offset(x1, y1 - 7.dp.toPx()), w)
         drawLine(tint, Offset(x0, y0 + 3.dp.toPx()), Offset(x0, y1), w)
@@ -632,26 +812,32 @@ private fun Scrubber(vm: EditorViewModel) {
         val r = 8.dp.toPx()
         val cy = size.height / 2
         val x = r + (size.width - 2 * r) * fraction
-        drawLine(Color(0xFF5A5A5A), Offset(r, cy), Offset(size.width - r, cy), 1.5.dp.toPx())
-        drawLine(Color.White, Offset(r, cy), Offset(x, cy), 1.5.dp.toPx())
+        drawLine(Color(0xFF34343F), Offset(r, cy), Offset(size.width - r, cy), 2.5.dp.toPx())
+        drawLine(Palette.Accent, Offset(r, cy), Offset(x, cy), 2.5.dp.toPx())
+        drawCircle(Palette.Accent.copy(alpha = 0.25f), r + 3.dp.toPx(), Offset(x, cy))
         drawCircle(Palette.Black, r - 1.dp.toPx(), Offset(x, cy))
-        drawCircle(Color.White, r - 1.dp.toPx(), Offset(x, cy), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+        drawCircle(Palette.Gold, r - 1.dp.toPx(), Offset(x, cy), style = Stroke(2.dp.toPx()))
     }
 }
 
 @Composable
 private fun Busy(label: String) {
     Box(
-        Modifier.fillMaxSize().background(Color(0x88000000)).clickable(enabled = true, onClick = {}),
+        Modifier.fillMaxSize().background(Color(0xA6000000)).clickable(enabled = true, onClick = {}),
         contentAlignment = Alignment.Center,
     ) {
+        val cardShape = RoundedCornerShape(18.dp)
         Column(
-            Modifier.clip(RoundedCornerShape(12.dp)).background(Palette.Panel).padding(24.dp),
+            Modifier
+                .clip(cardShape)
+                .background(Palette.SurfaceElevated)
+                .border(0.75.dp, Palette.HairlineStrong, cardShape)
+                .padding(horizontal = 28.dp, vertical = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            CircularProgressIndicator(color = Palette.Accent, modifier = Modifier.size(32.dp), strokeWidth = 2.5.dp)
+            CircularProgressIndicator(color = Palette.Gold, modifier = Modifier.size(32.dp), strokeWidth = 2.5.dp)
             Spacer(Modifier.height(12.dp))
-            Text(label, style = Type.Body)
+            Text(label, style = Type.Body.copy(color = Palette.Text))
         }
     }
 }

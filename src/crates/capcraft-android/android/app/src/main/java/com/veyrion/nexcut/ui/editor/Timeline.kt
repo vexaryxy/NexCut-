@@ -25,6 +25,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -558,12 +559,12 @@ fun Timeline(vm: EditorViewModel, modifier: Modifier) {
             // the time, at the left of the ruler band
             val nowText = clock(vm.playhead)
             val totalText = " / " + clock(vm.timeline?.durationUs ?: 0)
-            val now = rulerCache.get("c|$nowText") ?: measurer.measure(nowText, TextStyle(color = Palette.Text, fontSize = 12.sp)).also { rulerCache.put("c|$nowText", it) }
-            val total = rulerCache.get("t|$totalText") ?: measurer.measure(totalText, TextStyle(color = Palette.TextSecondary, fontSize = 12.sp)).also { rulerCache.put("t|$totalText", it) }
+            val now = rulerCache.get("c|$nowText") ?: measurer.measure(nowText, TextStyle(color = Palette.Gold, fontSize = 11.5.sp)).also { rulerCache.put("c|$nowText", it) }
+            val total = rulerCache.get("t|$totalText") ?: measurer.measure(totalText, TextStyle(color = Palette.TextSecondary, fontSize = 11.5.sp)).also { rulerCache.put("t|$totalText", it) }
             val ty = (layout.rulerH - now.size.height) / 2f + 2 * dp
-            drawRect(Palette.Timeline, Offset.Zero, Size(16 * dp + now.size.width + total.size.width + 8 * dp, layout.rulerH + 4 * dp))
-            drawText(now, topLeft = Offset(16 * dp, ty))
-            drawText(total, topLeft = Offset(16 * dp + now.size.width, ty))
+            drawRect(Palette.Timeline, Offset.Zero, Size(16 * dp + now.size.width + total.size.width + 8 * dp, layout.rulerH + 2 * dp))
+            drawText(now, topLeft = Offset(14 * dp, ty))
+            drawText(total, topLeft = Offset(14 * dp + now.size.width, ty))
             clipRect(top = layout.rulerH + 2 * dp) {
                 // at rest, a band behind each row of sound, titles and effects, from the start on
                 if (layout.open == null) {
@@ -620,11 +621,20 @@ fun Timeline(vm: EditorViewModel, modifier: Modifier) {
                         drawLine(Palette.Accent, Offset(x, r.top - 4 * dp), Offset(x, r.bottom + 4 * dp), 3 * dp)
                     }
                 }
-                // transitions between main-track clips
+                // transitions between main-track clips: obsidian & champagne-gold markers
                 layout.transitionButtons(vm.selected).forEach { (r, next) ->
                     if (r.right < 0 || r.left > size.width) return@forEach
                     val has = next.transitionId.isNotEmpty()
-                    drawRoundRect(Color.White, r.topLeft, r.size, CornerRadius(4 * dp))
+                    val bg = if (has) Palette.Accent else Palette.SurfaceElevated
+                    val ink = if (has) Palette.OnAccent else Palette.Gold
+                    drawRoundRect(bg, r.topLeft, r.size, CornerRadius(6 * dp))
+                    drawRoundRect(
+                        if (has) Color(0xFFFFF3C4).copy(alpha = 0.65f) else Palette.HairlineStrong,
+                        r.topLeft,
+                        r.size,
+                        CornerRadius(6 * dp),
+                        style = Stroke(0.8f * dp),
+                    )
                     if (has) {
                         // a transition: two wedges, one from each side, meeting in the middle
                         val hw = 4.5f * dp
@@ -634,9 +644,9 @@ fun Timeline(vm: EditorViewModel, modifier: Modifier) {
                             moveTo(c.x - hw, c.y - hh); lineTo(c.x, c.y); lineTo(c.x - hw, c.y + hh); close()
                             moveTo(c.x + hw, c.y - hh); lineTo(c.x, c.y); lineTo(c.x + hw, c.y + hh); close()
                         }
-                        drawPath(bow, Color(0xFF333333), style = Stroke(1.6f * dp, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                        drawPath(bow, ink, style = Stroke(1.6f * dp, join = androidx.compose.ui.graphics.StrokeJoin.Round))
                     } else {
-                        drawRect(Color(0xFF1C1C1C), Offset(r.center.x - 1 * dp, r.center.y - 4.5f * dp), Size(2 * dp, 9 * dp))
+                        drawRect(ink, Offset(r.center.x - 1 * dp, r.center.y - 4.5f * dp), Size(2 * dp, 9 * dp))
                     }
                 }
                 drawLeadingTiles(vm, layout, measurer, volumeOn, volumeOff, pencilIcon)
@@ -679,16 +689,44 @@ fun Timeline(vm: EditorViewModel, modifier: Modifier) {
                         }
                     }
                 }
-                // the add button stays at the right
+                // the add button stays at the right, styled as a brushed-gold studio trigger
                 val a = layout.addButton
-                drawRoundRect(Color.White, a.topLeft, a.size, CornerRadius(6 * dp))
-                translate(a.left + 7 * dp, a.top + 7 * dp) {
-                    with(plus) { draw(Size(a.width - 14 * dp, a.height - 14 * dp), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.Black)) }
+                drawRoundRect(
+                    Brush.linearGradient(
+                        listOf(Color(0xFFF2D479), Color(0xFFD8B454), Color(0xFFB89130)),
+                        a.topLeft,
+                        a.bottomRight,
+                    ),
+                    a.topLeft,
+                    a.size,
+                    CornerRadius(10 * dp),
+                )
+                drawRoundRect(
+                    Color(0xFFFFF3C4).copy(alpha = 0.55f),
+                    a.topLeft,
+                    a.size,
+                    CornerRadius(10 * dp),
+                    style = Stroke(0.8f * dp),
+                )
+                translate(a.left + 8 * dp, a.top + 8 * dp) {
+                    with(plus) { draw(Size(a.width - 16 * dp, a.height - 16 * dp), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Palette.OnAccent)) }
                 }
             }
-            // the playhead, fixed at the centre
+            // the playhead, fixed at the centre: champagne-gold blade + diamond top needle finial
             val cx = size.width / 2
-            drawLine(Color.White, Offset(cx, layout.rulerH + 5 * dp), Offset(cx, size.height), strokeWidth = 2 * dp)
+            val bladeTop = layout.rulerH + 6 * dp
+            drawLine(Palette.Gold.copy(alpha = 0.28f), Offset(cx, bladeTop), Offset(cx, size.height), strokeWidth = 5 * dp)
+            drawLine(Palette.Gold, Offset(cx, bladeTop), Offset(cx, size.height), strokeWidth = 2 * dp)
+            val dHalf = 5 * dp
+            val diamond = Path().apply {
+                moveTo(cx, bladeTop - dHalf)
+                lineTo(cx + dHalf, bladeTop + 1 * dp)
+                lineTo(cx, bladeTop + dHalf + 2 * dp)
+                lineTo(cx - dHalf, bladeTop + 1 * dp)
+                close()
+            }
+            drawPath(diamond, Palette.Gold)
+            drawPath(diamond, Palette.OnAccent.copy(alpha = 0.7f), style = Stroke(0.9f * dp))
         }
     }
 }
@@ -818,7 +856,9 @@ private fun DrawScope.drawRuler(
     val stepUs = (step * 1_000_000).toLong().coerceAtLeast(1)
     val first = floor(layout.time(-50f).toDouble() / stepUs).toLong().coerceAtLeast(0)
     val last = ceil(layout.time(layout.width + 50f).toDouble() / stepUs).toLong()
-    val style = TextStyle(color = Palette.TextSecondary, fontSize = 11.sp)
+    val style = TextStyle(color = Palette.TextSecondary, fontSize = 10.5.sp)
+    // subtle champagne-gold hairline baseline under ruler
+    drawLine(Palette.HairlineStrong, Offset(0f, layout.rulerH + 2 * dp), Offset(layout.width, layout.rulerH + 2 * dp), strokeWidth = 0.75f * dp)
     for (i in first..last) {
         val t = i * stepUs
         val x = layout.x(t)
@@ -829,9 +869,10 @@ private fun DrawScope.drawRuler(
             } else mmss(t)
             val key = "r|$label"
             val m = cache.get(key) ?: measurer.measure(label, style).also { cache.put(key, it) }
-            drawText(m, topLeft = Offset(x - m.size.width / 2f, (layout.rulerH - m.size.height) / 2f + 2 * dp))
+            drawText(m, topLeft = Offset(x - m.size.width / 2f, (layout.rulerH - m.size.height) / 2f + 1 * dp))
+            drawLine(Palette.Gold.copy(alpha = 0.55f), Offset(x, layout.rulerH - 2 * dp), Offset(x, layout.rulerH + 2 * dp), strokeWidth = 1.2f * dp)
         } else {
-            drawCircle(Palette.TextSecondary, 1.2f * dp, Offset(x, layout.rulerH / 2f + 2 * dp))
+            drawLine(Palette.TextTertiary.copy(alpha = 0.65f), Offset(x, layout.rulerH / 2f + 2 * dp), Offset(x, layout.rulerH / 2f + 6 * dp), strokeWidth = 1f * dp)
         }
     }
 }
@@ -871,11 +912,12 @@ private fun DrawScope.drawLeadingTiles(
     if (cover.right > 0) {
         val first = main.clips.first()
         val pic = coverPicture(first, cover.height.roundToInt())
-        drawRoundRect(Color(0xFF2A2A2A), cover.topLeft, cover.size, CornerRadius(10 * dp))
-        clipRectRounded(cover, 10 * dp) {
+        drawRoundRect(Palette.SurfaceElevated, cover.topLeft, cover.size, CornerRadius(12 * dp))
+        clipRectRounded(cover, 12 * dp) {
             if (pic != null) drawCropped(pic, cover)
-            drawRect(Color(0x33000000), cover.topLeft, cover.size)
+            drawRect(Color(0x44000000), cover.topLeft, cover.size)
         }
+        drawRoundRect(Palette.HairlineStrong, cover.topLeft, cover.size, CornerRadius(12 * dp), style = Stroke(0.9f * dp))
         val p = 18 * dp
         translate(cover.left + (cover.width - p) / 2, cover.top + 9 * dp) {
             with(pencil) { draw(Size(p, p), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White)) }
@@ -943,7 +985,7 @@ private fun DrawScope.drawClip(
     val dp = layout.dp
     val selected = vm.selected == clip.id
     val inner = Rect(r.left + 1 * dp, r.top, r.right - 1 * dp, r.bottom)
-    val radius = 4 * dp
+    val radius = 6 * dp
     when (clip.kind) {
         "video", "image" -> if (kind == RowKind.TEXT) {
             // a sticker: gold, its picture small at the head, as the reference shows one
@@ -1004,31 +1046,33 @@ private fun DrawScope.drawClip(
         drawRoundRect(Color(0x99000000), Offset(inner.left + 3 * dp, inner.bottom - chip.size.height - 4 * dp), Size(chip.size.width + 6f * dp, chip.size.height + 2f * dp), CornerRadius(3 * dp))
         drawText(chip, topLeft = Offset(inner.left + 6 * dp, inner.bottom - chip.size.height - 3 * dp))
     }
-    // one of several chosen together: outlined, with no handles to trim it by
+    // one of several chosen together: outlined in champagne gold, with no handles to trim it by
     if (vm.chosen?.contains(clip.id) == true) {
-        drawRoundRect(Color.White, Offset(r.left, r.top), r.size, CornerRadius(radius), style = Stroke(1.5f * dp))
+        drawRoundRect(Palette.Gold, Offset(r.left, r.top), r.size, CornerRadius(radius), style = Stroke(1.8f * dp))
     }
     if (selected) {
         val h = Track.HANDLE * dp
-        drawRoundRect(Color.White, Offset(r.left, r.top), r.size, CornerRadius(radius), style = Stroke(2 * dp))
-        // handles outside the clip, with a grip line
-        drawRoundRect(Color.White, Offset(r.left - h, r.top), Size(h, r.height), CornerRadius(radius))
-        drawRoundRect(Color.White, Offset(r.right, r.top), Size(h, r.height), CornerRadius(radius))
-        drawLine(Color.Black, Offset(r.left - h / 2, r.top + r.height * 0.32f), Offset(r.left - h / 2, r.bottom - r.height * 0.32f), 2 * dp)
-        drawLine(Color.Black, Offset(r.right + h / 2, r.top + r.height * 0.32f), Offset(r.right + h / 2, r.bottom - r.height * 0.32f), 2 * dp)
+        drawRoundRect(Palette.Gold, Offset(r.left, r.top), r.size, CornerRadius(radius), style = Stroke(2.2f * dp))
+        // brushed champagne-gold handles outside the clip, with espresso grip bars
+        drawRoundRect(Palette.Accent, Offset(r.left - h, r.top), Size(h, r.height), CornerRadius(radius))
+        drawRoundRect(Palette.Accent, Offset(r.right, r.top), Size(h, r.height), CornerRadius(radius))
+        drawLine(Palette.OnAccent, Offset(r.left - h / 2, r.top + r.height * 0.30f), Offset(r.left - h / 2, r.bottom - r.height * 0.30f), 2.2f * dp)
+        drawLine(Palette.OnAccent, Offset(r.right + h / 2, r.top + r.height * 0.30f), Offset(r.right + h / 2, r.bottom - r.height * 0.30f), 2.2f * dp)
         // a main-track clip shows its length; the thinner rows keep their label clear
         if (kind == RowKind.MAIN) {
-            val label = measurer.measure(seconds1(clip.durationUs), TextStyle(color = Color.White, fontSize = 9.sp))
-            drawRoundRect(Color(0xAA000000), Offset(r.left + 4 * dp, r.top + 3 * dp), Size(label.size.width + 8f * dp, label.size.height + 2f * dp), CornerRadius(3 * dp))
+            val label = measurer.measure(seconds1(clip.durationUs), TextStyle(color = Palette.Gold, fontSize = 9.sp))
+            drawRoundRect(Color(0xCC0B0A08), Offset(r.left + 4 * dp, r.top + 3 * dp), Size(label.size.width + 8f * dp, label.size.height + 2f * dp), CornerRadius(4 * dp))
+            drawRoundRect(Palette.HairlineStrong, Offset(r.left + 4 * dp, r.top + 3 * dp), Size(label.size.width + 8f * dp, label.size.height + 2f * dp), CornerRadius(4 * dp), style = Stroke(0.6f * dp))
             drawText(label, topLeft = Offset(r.left + 8 * dp, r.top + 4 * dp))
         }
-        // keyframes on the selected clip
+        // glowing champagne-gold keyframes on the selected clip
         clip.keysUs.forEach { k ->
             val kx = layout.x(clip.startUs + k)
             val cy = r.bottom - 6 * dp
-            val d = 4 * dp
+            val d = 4.2f * dp
             val p = Path().apply { moveTo(kx, cy - d); lineTo(kx + d, cy); lineTo(kx, cy + d); lineTo(kx - d, cy); close() }
-            drawPath(p, Color.White)
+            drawPath(p, Palette.Gold)
+            drawPath(p, Palette.OnAccent.copy(alpha = 0.7f), style = Stroke(0.8f * dp))
         }
     }
 }
