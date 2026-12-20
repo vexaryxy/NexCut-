@@ -80,6 +80,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.BLACK),
         )
         super.onCreate(savedInstanceState)
+        com.veyrion.nexcut.account.NexCutEconomy.init(applicationContext)
         shared.value = sharedUris(intent)
         val app = application as NexCutApplication
         setContent {

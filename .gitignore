@@ -10,3 +10,8 @@ local.properties
 .gradle/
 .kotlin/
 build/
+.env
+.env.local
+data/*.sqlite
+data/*.sqlite-wal
+data/*.sqlite-shm

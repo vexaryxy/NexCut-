@@ -22,7 +22,8 @@ const SUPPORT_URL = OFFICIAL_LINK_BY_ID.support?.path ?? '/support';
 const REPO_URL = OFFICIAL_LINK_BY_ID.download?.target ?? 'https://github.com/vexaryxy/NexCut-apk';
 const RELEASES_URL = `${REPO_URL}/releases`;
 const ACTIONS_URL = `${REPO_URL}/actions`;
-const APP_VERSION = 'v28.9.0-VN';
+const APP_VERSION = 'v31.9.0-VN';
+const WEB_VERSION = '3.0-VN';
 const API_RELEASES_URL = 'https://api.github.com/repos/vexaryxy/NexCut_Apk/releases';
 
 const LICENSE_TEXT = `NEXCUT SOFTWARE LICENSE
@@ -706,7 +707,7 @@ export function App() {
               >
                 Veyrion
               </a>{' '}
-              · Copyright © 2026 VEYRION. All rights reserved.
+              · Web <span className="font-mono tabular-nums text-[#D4D4D8]">{WEB_VERSION}</span> · Copyright © 2026 VEYRION. All rights reserved.
             </p>
           </div>
 

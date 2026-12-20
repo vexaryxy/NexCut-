@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
+import { createEconomyRouter } from './server/economy.ts';
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
 const isProduction = process.env.NODE_ENV === 'production';
@@ -85,6 +86,9 @@ async function startServer(): Promise<void> {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.status(entry.statusCode).end();
   });
+
+  // Official NEXCUT account, NEXCOINS, store, rewards, and admin REST API
+  app.use('/api/v1', createEconomyRouter(rootDir));
 
   if (!isProduction) {
     const { createServer: createViteServer } = await import('vite');

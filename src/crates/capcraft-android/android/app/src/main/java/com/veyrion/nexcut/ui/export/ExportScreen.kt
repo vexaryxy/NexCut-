@@ -172,6 +172,7 @@ fun ExportScreen(vm: EditorViewModel, onClose: () -> Unit, onHome: () -> Unit) {
             override fun onDone(path: String) {
                 scope.launch {
                     val uri = withContext(Dispatchers.IO) { if (gif) publishGif(appContext, File(path)) else publish(appContext, File(path)) }
+                    com.veyrion.nexcut.account.NexCutEconomy.trackAction("video_exported", File(path).name, eventId = File(path).name)
                     ExportService.finish(appContext, if (gif) "Guardado en Imágenes" else "Guardado en tu dispositivo")
                     stage = Stage.Done(uri)
                 }
@@ -562,6 +563,7 @@ private fun publish(context: Context, file: File): Uri? = runCatching {
 }.getOrNull()
 
 private fun share(context: Context, uri: Uri) {
+    com.veyrion.nexcut.account.NexCutEconomy.trackAction("project_shared", uri.lastPathSegment, eventId = uri.toString())
     val send = Intent(Intent.ACTION_SEND).apply {
         type = context.contentResolver.getType(uri) ?: "video/mp4"
         putExtra(Intent.EXTRA_STREAM, uri)
