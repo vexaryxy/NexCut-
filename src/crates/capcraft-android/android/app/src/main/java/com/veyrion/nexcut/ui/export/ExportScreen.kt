@@ -145,6 +145,13 @@ fun ExportScreen(vm: EditorViewModel, onClose: () -> Unit, onHome: () -> Unit) {
             }
             cover = picture
             val uri = picture?.let { withContext(Dispatchers.IO) { publishPhoto(context, it) } }
+            if (uri != null) {
+                com.veyrion.nexcut.account.NexCutEconomy.chargeTool(
+                    priceKey = "export:photo",
+                    chargeKey = "export:photo:$uri",
+                    label = "Guardar foto",
+                )
+            }
             stage = if (uri != null) Stage.Done(uri) else Stage.Failed("No se pudo guardar la foto.")
             return@LaunchedEffect
         }
@@ -171,8 +178,16 @@ fun ExportScreen(vm: EditorViewModel, onClose: () -> Unit, onHome: () -> Unit) {
 
             override fun onDone(path: String) {
                 scope.launch {
-                    val uri = withContext(Dispatchers.IO) { if (gif) publishGif(appContext, File(path)) else publish(appContext, File(path)) }
-                    com.veyrion.nexcut.account.NexCutEconomy.trackAction("video_exported", File(path).name, eventId = File(path).name)
+                    val file = File(path)
+                    val uri = withContext(Dispatchers.IO) { if (gif) publishGif(appContext, file) else publish(appContext, file) }
+                    val priceKey = com.veyrion.nexcut.account.NexCutEconomy.exportPriceKey(isGif = gif, isPhoto = false, resolution = res)
+                    val label = if (gif) "Exportar GIF" else "Exportar vídeo ${resolutionLabel(res)}"
+                    com.veyrion.nexcut.account.NexCutEconomy.chargeTool(
+                        priceKey = priceKey,
+                        chargeKey = "export:${file.name}",
+                        label = label,
+                    )
+                    com.veyrion.nexcut.account.NexCutEconomy.trackAction("video_exported", file.name, eventId = file.name)
                     ExportService.finish(appContext, if (gif) "Guardado en Imágenes" else "Guardado en tu dispositivo")
                     stage = Stage.Done(uri)
                 }
@@ -412,7 +427,18 @@ fun ExportScreen(vm: EditorViewModel, onClose: () -> Unit, onHome: () -> Unit) {
                                 }
                                 Spacer(Modifier.height(26.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-                                    ShareTarget(LucideIcons.Share2, "Compartir") { st.uri?.let { share(context, it) } }
+                                    val sharePrice = com.veyrion.nexcut.account.NexCutEconomy.priceOf("export:share")
+                                    ShareTarget(LucideIcons.Share2, "Compartir ($sharePrice NC)") {
+                                        st.uri?.let { uri ->
+                                            com.veyrion.nexcut.account.NexCutEconomy.chargeAndRun(
+                                                priceKey = "export:share",
+                                                chargeKey = "share:$uri",
+                                                label = "Compartir exportación",
+                                            ) {
+                                                share(context, uri)
+                                            }
+                                        }
+                                    }
                                     ShareTarget(LucideIcons.ExternalLink, "Abrir") { st.uri?.let { open(context, it, vm.exportGif, vm.exportPhoto) } }
                                 }
                             }

@@ -47,6 +47,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.veyrion.nexcut.account.CoinPriceBadge
+import com.veyrion.nexcut.account.NexCutEconomy
 import com.veyrion.nexcut.core.ClipView
 import com.veyrion.nexcut.core.RowKind
 import com.veyrion.nexcut.ui.Glyph
@@ -205,13 +207,13 @@ fun Dock(vm: EditorViewModel) {
                     // a second level, a group of a few tools or a clip's short bar spreads them across it
                     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                         // up to four keep their names on one line, as the reference's do
-                        tools.forEach { tool -> ToolItem(tool, width = if (tools.size <= 4) 88.dp else 60.dp) }
+                        tools.forEach { tool -> ToolItem(vm, tool, width = if (tools.size <= 4) 88.dp else 64.dp) }
                     }
                 } else {
                     // a tool put before the first (a collage's Layout) shows from the start, not scrolled past
                     val row = remember(key, tools.firstOrNull()?.id) { androidx.compose.foundation.lazy.LazyListState() }
                     LazyRow(Modifier.fillMaxHeight(), state = row, verticalAlignment = Alignment.CenterVertically) {
-                        items(tools, key = { it.id }) { tool -> ToolItem(tool) }
+                        items(tools, key = { it.id }) { tool -> ToolItem(vm, tool) }
                     }
                 }
             }
@@ -220,29 +222,54 @@ fun Dock(vm: EditorViewModel) {
 }
 
 @Composable
-private fun ToolItem(tool: Tool, width: androidx.compose.ui.unit.Dp = 60.dp) {
+private fun ToolItem(vm: EditorViewModel, tool: Tool, width: androidx.compose.ui.unit.Dp = 64.dp) {
     if (tool.divider) {
         Box(Modifier.padding(horizontal = 6.dp).size(1.dp, 22.dp).background(Palette.DockBack))
         return
     }
+    val free = tool.id == "deselect"
+    val priceKey = "tool:${tool.id}"
+    val price = if (free) 0 else NexCutEconomy.priceOf(priceKey)
+    val clipScope = vm.selectedClip?.id?.toString() ?: "project"
+    val chargeKey = "proj:${vm.path}:$priceKey:$clipScope"
+    val paid = !free && NexCutEconomy.isCharged(chargeKey)
+    val tint = if (tool.enabled) Palette.DockText else Palette.Disabled
+
     Column(
         Modifier
             .width(width)
             .fillMaxHeight()
-            .clickable(enabled = tool.enabled, onClick = tool.action)
-            .padding(top = 13.dp),
+            .clickable(enabled = tool.enabled) {
+                if (free || paid) {
+                    tool.action()
+                } else {
+                    NexCutEconomy.chargeAndRun(
+                        priceKey = priceKey,
+                        chargeKey = chargeKey,
+                        label = "Herramienta: ${tool.label}",
+                        onError = { vm.message = it },
+                    ) {
+                        tool.action()
+                    }
+                }
+            }
+            .padding(top = 7.dp, bottom = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
-        val tint = if (tool.enabled) Palette.DockText else Palette.Disabled
-        Glyph(tool.icon, tint, size = 23.dp)
-        Spacer(Modifier.height(6.dp))
+        Glyph(tool.icon, tint, size = 20.dp)
+        Spacer(Modifier.height(3.dp))
         Text(
             tool.label,
-            style = Type.DockLabel.copy(color = tint, textAlign = TextAlign.Center),
-            maxLines = 2,
+            style = Type.DockLabel.copy(color = tint, textAlign = TextAlign.Center, fontSize = 10.sp),
+            maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 2.dp),
         )
+        if (!free) {
+            Spacer(Modifier.height(2.dp))
+            CoinPriceBadge(price = price, compact = true, paid = paid)
+        }
     }
 }
 
@@ -666,10 +693,15 @@ fun ToolSearch(vm: EditorViewModel, onClose: () -> Unit) {
                                 val seconds = com.veyrion.nexcut.ui.editor.panels.soundFxSeconds(name) ?: 0.0
                                 Text("00:%02d".format(kotlin.math.ceil(seconds).toInt()), style = Type.Small.copy(fontSize = 12.sp, color = Palette.TextSecondary))
                             }
+                            CoinPriceBadge(price = NexCutEconomy.priceOf("mod:soundfx"), compact = true)
+                            Spacer(Modifier.width(8.dp))
                             Box(
                                 Modifier.size(36.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xFF3A3A3A)).clickable {
-                                    com.veyrion.nexcut.ui.editor.panels.addSoundFx(vm, name, scope)
-                                    onClose()
+                                    val key = "proj:${vm.path}:soundfx:${name}"
+                                    NexCutEconomy.chargeAndRun("mod:soundfx", key, "Sonido: $name", onError = { vm.message = it }) {
+                                        com.veyrion.nexcut.ui.editor.panels.addSoundFx(vm, name, scope)
+                                        onClose()
+                                    }
                                 },
                                 contentAlignment = Alignment.Center,
                             ) { Glyph(LucideIcons.Plus, Palette.Text, size = 18.dp, description = "Añadir $name") }

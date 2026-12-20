@@ -37,7 +37,13 @@ object NexCutEconomy {
     var rewards by mutableStateOf<RewardsStatus?>(null)
         private set
 
-    var storeItems by mutableStateOf<List<StoreItem>>(emptyList())
+    var toolPriceItems by mutableStateOf<List<ToolPrice>>(emptyList())
+        private set
+
+    var toolPrices by mutableStateOf<Map<String, Int>>(emptyMap())
+        private set
+
+    var chargedKeys by mutableStateOf<Set<String>>(emptySet())
         private set
 
     var missions by mutableStateOf<List<MissionItem>>(emptyList())
@@ -63,11 +69,23 @@ object NexCutEconomy {
     internal fun requireStore(): NexCutLocalStore =
         store ?: throw LocalEconomyException("Almacenamiento de cuentas aún no inicializado.", 500)
 
-    fun isOwned(itemId: String): Boolean = user?.ownedItemIds?.contains(itemId) == true
+    fun priceOf(key: String, fallback: Int = 10): Int = toolPrices[key] ?: fallback
 
-    fun isAssetUnlocked(assetKey: String): Boolean {
-        val owned = user?.ownedItemIds ?: return false
-        return storeItems.any { it.assetKey == assetKey && (it.owned || it.id in owned) }
+    fun isCharged(chargeKey: String): Boolean = chargeKey in chargedKeys
+
+    fun canAfford(priceKey: String, chargeKey: String? = null, fallback: Int = 10): Boolean {
+        if (chargeKey != null && chargeKey in chargedKeys) return true
+        return balance >= priceOf(priceKey, fallback).toLong()
+    }
+
+    fun exportPriceKey(isGif: Boolean, isPhoto: Boolean, resolution: Int): String = when {
+        isPhoto -> "export:photo"
+        isGif -> "export:gif"
+        resolution <= 480 -> "export:video_480"
+        resolution <= 720 -> "export:video_720"
+        resolution <= 1080 -> "export:video_1080"
+        resolution <= 1440 -> "export:video_1440"
+        else -> "export:video_2160"
     }
 
     fun init(context: Context) {
@@ -83,17 +101,21 @@ object NexCutEconomy {
         scope.launch {
             runCatching {
                 val status = db.adminStatus()
-                val items = db.storeItems(savedToken)
+                val prices = db.toolPrices()
+                val priceMap = prices.associate { it.key to it.price }
                 if (savedToken != null) {
                     val meResult = runCatching { db.me(savedToken) }.getOrNull()
                     if (meResult != null) {
                         val ms = db.missions(savedToken)
                         val tx = db.transactions(savedToken)
+                        val paid = db.chargedKeys(savedToken)
                         withContext(Dispatchers.Main) {
                             adminStatus = status
                             user = meResult.first
                             rewards = meResult.second
-                            storeItems = items
+                            toolPriceItems = prices
+                            toolPrices = priceMap
+                            chargedKeys = paid
                             missions = ms
                             transactions = tx
                         }
@@ -101,7 +123,9 @@ object NexCutEconomy {
                         withContext(Dispatchers.Main) {
                             saveToken(null)
                             adminStatus = status
-                            storeItems = items
+                            toolPriceItems = prices
+                            toolPrices = priceMap
+                            chargedKeys = emptySet()
                             user = null
                             rewards = null
                             missions = emptyList()
@@ -111,7 +135,9 @@ object NexCutEconomy {
                 } else {
                     withContext(Dispatchers.Main) {
                         adminStatus = status
-                        storeItems = items
+                        toolPriceItems = prices
+                        toolPrices = priceMap
+                        chargedKeys = emptySet()
                     }
                 }
             }
@@ -133,11 +159,13 @@ object NexCutEconomy {
             .onSuccess { adminStatus = it }
     }
 
-    suspend fun refreshStorePublic() {
+    suspend fun refreshToolPrices() {
         val db = store ?: return
-        val tok = token
-        runCatching { withContext(Dispatchers.IO) { db.storeItems(tok) } }
-            .onSuccess { storeItems = it }
+        runCatching { withContext(Dispatchers.IO) { db.toolPrices() } }
+            .onSuccess { list ->
+                toolPriceItems = list
+                toolPrices = list.associate { it.key to it.price }
+            }
     }
 
     suspend fun refreshSession() {
@@ -146,26 +174,32 @@ object NexCutEconomy {
         runCatching {
             withContext(Dispatchers.IO) {
                 val (u, r) = db.me(t)
-                val items = db.storeItems(t)
+                val prices = db.toolPrices()
                 val m = db.missions(t)
                 val tx = db.transactions(t)
-                listOf(u, r, items, m, tx)
+                val paid = db.chargedKeys(t)
+                listOf(u, r, prices, m, tx, paid)
             }
         }.onSuccess { bundle ->
             @Suppress("UNCHECKED_CAST")
             user = bundle[0] as AccountUser
             rewards = bundle[1] as RewardsStatus
             @Suppress("UNCHECKED_CAST")
-            storeItems = bundle[2] as List<StoreItem>
+            val prices = bundle[2] as List<ToolPrice>
+            toolPriceItems = prices
+            toolPrices = prices.associate { it.key to it.price }
             @Suppress("UNCHECKED_CAST")
             missions = bundle[3] as List<MissionItem>
             @Suppress("UNCHECKED_CAST")
             transactions = bundle[4] as List<CoinTransaction>
+            @Suppress("UNCHECKED_CAST")
+            chargedKeys = bundle[5] as Set<String>
         }.onFailure { err ->
             if (err is LocalEconomyException && err.statusCode == 401) {
                 saveToken(null)
                 user = null
                 rewards = null
+                chargedKeys = emptySet()
                 missions = emptyList()
                 transactions = emptyList()
             }
@@ -227,13 +261,14 @@ object NexCutEconomy {
         saveToken(null)
         user = null
         rewards = null
+        chargedKeys = emptySet()
         missions = emptyList()
         transactions = emptyList()
         trackedToolsThisProcess.clear()
         if (!tok.isNullOrBlank() && db != null) {
             scope.launch { runCatching { db.logout(tok) } }
         }
-        scope.launch { refreshStorePublic() }
+        scope.launch { refreshToolPrices() }
     }
 
     suspend fun forgotPassword(email: String): Result<String> =
@@ -259,17 +294,49 @@ object NexCutEconomy {
         }.also { busy = false }
     }
 
-    suspend fun purchase(item: StoreItem): Result<AccountUser> {
-        val tok = token ?: return Result.failure(IllegalStateException("Inicia sesión para comprar."))
-        busy = true
+    /**
+     * Atomically charges the user for a tool, modification, resource, or completed export.
+     * Duplicate calls with the same [chargeKey] never deduct twice.
+     */
+    suspend fun chargeTool(priceKey: String, chargeKey: String, label: String): Result<ChargeResult> {
+        val tok = token ?: return Result.failure(IllegalStateException("Inicia sesión para continuar."))
         return runCatching {
-            val updated = withContext(Dispatchers.IO) { requireStore().purchaseItem(tok, item.id) }
-            user = updated
-            storeItems = storeItems.map { if (it.id == item.id) it.copy(owned = true) else it }
-            refreshTransactionsAndMissions()
-            lastNotice = "Desbloqueado: ${item.name}"
-            updated
-        }.also { busy = false }
+            val res = withContext(Dispatchers.IO) {
+                requireStore().chargeTool(tok, priceKey, chargeKey, label)
+            }
+            user = user?.copy(balance = res.balance)
+            chargedKeys = chargedKeys + chargeKey
+            if (!res.alreadyPaid && res.chargedNc > 0L) {
+                refreshTransactionsAndMissions()
+                lastNotice = "-${formatNc(res.chargedNc)} NC · ${res.label}"
+            }
+            res
+        }.onFailure { err ->
+            lastNotice = err.message ?: "NEXCOINS insuficientes."
+        }
+    }
+
+    /**
+     * Helper for non-suspend editor callbacks: charges [priceKey] once for [chargeKey]
+     * and invokes [onSuccess] on the main thread, or [onError] if balance is insufficient.
+     */
+    fun chargeAndRun(
+        priceKey: String,
+        chargeKey: String,
+        label: String,
+        onError: ((String) -> Unit)? = null,
+        onSuccess: (ChargeResult) -> Unit,
+    ) {
+        scope.launch {
+            val res = chargeTool(priceKey, chargeKey, label)
+            withContext(Dispatchers.Main) {
+                res.onSuccess(onSuccess)
+                    .onFailure { err ->
+                        val msg = err.message ?: "NEXCOINS insuficientes."
+                        if (onError != null) onError(msg) else lastNotice = msg
+                    }
+            }
+        }
     }
 
     suspend fun claimMission(mission: MissionItem): Result<Long> {
@@ -340,19 +407,14 @@ object NexCutEconomy {
     suspend fun adminGiftAll(amount: Int, reason: String): Int =
         withContext(Dispatchers.IO) { requireStore().adminGiftAll(token.orEmpty(), amount, reason) }
 
-    suspend fun adminStoreItems(): List<StoreItem> =
-        withContext(Dispatchers.IO) { requireStore().adminStoreItems(token.orEmpty()) }
+    suspend fun adminToolPrices(): List<ToolPrice> =
+        withContext(Dispatchers.IO) { requireStore().adminToolPrices(token.orEmpty()) }
 
-    suspend fun adminCreateStoreItem(category: String, name: String, description: String, price: Long, featured: Boolean) {
+    suspend fun adminUpdateToolPrice(key: String, price: Int) {
         withContext(Dispatchers.IO) {
-            requireStore().adminCreateStoreItem(token.orEmpty(), category, name, description, price, featured)
+            requireStore().adminUpdateToolPrice(token.orEmpty(), key, price)
         }
-    }
-
-    suspend fun adminUpdateStoreItem(itemId: String, price: Long, active: Boolean) {
-        withContext(Dispatchers.IO) {
-            requireStore().adminUpdateStoreItem(token.orEmpty(), itemId, price, active)
-        }
+        refreshToolPrices()
     }
 
     suspend fun adminMissions(): List<MissionItem> =

@@ -171,6 +171,28 @@ class NexCutLocalStore(context: Context) :
             )
             """.trimIndent(),
         )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS tool_prices (
+                key TEXT PRIMARY KEY,
+                category TEXT NOT NULL,
+                label TEXT NOT NULL,
+                price INTEGER NOT NULL CHECK (price >= 0)
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS tool_charges (
+                user_id TEXT NOT NULL,
+                charge_key TEXT NOT NULL,
+                price_paid INTEGER NOT NULL,
+                created_at TEXT NOT NULL,
+                PRIMARY KEY (user_id, charge_key),
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            )
+            """.trimIndent(),
+        )
         seedInitialData(db)
     }
 
@@ -278,6 +300,143 @@ class NexCutLocalStore(context: Context) :
                 put("created_at", now)
             }
             db.insertWithOnConflict("missions", null, cv, SQLiteDatabase.CONFLICT_IGNORE)
+        }
+
+        val priceSeeds = listOf(
+            // Home tools & submenus
+            ToolPrice("tool:autocut", "home", "AutoCut", 50),
+            ToolPrice("tool:retouch", "home", "Retocar", 30),
+            ToolPrice("tool:phototools", "home", "Herramientas de foto", 10),
+            ToolPrice("tool:camera", "home", "Grabar vídeo", 15),
+            ToolPrice("tool:enhance", "home", "Automejora", 50),
+            ToolPrice("tool:cover", "home", "Portada", 15),
+            ToolPrice("tool:captions", "home", "Subtítulos", 50),
+            ToolPrice("tool:removebg", "home", "Quitar fondo", 100),
+            ToolPrice("tool:speed", "home", "Velocidad", 15),
+            ToolPrice("tool:audiotools", "home", "Herramientas de audio", 10),
+            ToolPrice("tool:collage", "home", "Collage", 30),
+            ToolPrice("tool:lighting", "home", "Luz inteligente", 30),
+            ToolPrice("tool:framecapture", "home", "Capturar fotograma", 15),
+            ToolPrice("tool:enhancevoice", "home", "Mejorar voz", 30),
+            // Editor dock tools
+            ToolPrice("tool:edit", "editor", "Editar clip", 5),
+            ToolPrice("tool:audio", "editor", "Audio", 10),
+            ToolPrice("tool:text", "editor", "Texto", 10),
+            ToolPrice("tool:effects", "editor", "Efectos", 20),
+            ToolPrice("tool:overlay", "editor", "Superponer", 15),
+            ToolPrice("tool:filters", "editor", "Filtros", 15),
+            ToolPrice("tool:adjust", "editor", "Ajustar", 15),
+            ToolPrice("tool:stickers", "editor", "Stickers", 10),
+            ToolPrice("tool:transcript", "editor", "Transcribir", 50),
+            ToolPrice("tool:ratio", "editor", "Proporción", 10),
+            ToolPrice("tool:background", "editor", "Fondo", 15),
+            ToolPrice("tool:extracted", "editor", "Extraer audio", 20),
+            ToolPrice("tool:sounds", "editor", "Sonidos", 10),
+            ToolPrice("tool:soundfx", "editor", "Efectos de sonido", 15),
+            ToolPrice("tool:voiceover", "editor", "Grabar voz", 20),
+            ToolPrice("tool:texttoaudio", "editor", "Texto a voz", 30),
+            ToolPrice("tool:autocaptions", "editor", "Subtítulos automáticos", 50),
+            ToolPrice("tool:draw", "editor", "Dibujar", 15),
+            ToolPrice("tool:texttemplate", "editor", "Plantillas de texto", 30),
+            ToolPrice("tool:autolyrics", "editor", "Letras automáticas", 50),
+            ToolPrice("tool:addoverlay", "editor", "Añadir capa", 15),
+            ToolPrice("tool:filterlayer", "editor", "Capa de filtros", 20),
+            ToolPrice("tool:adjustlayer", "editor", "Capa de ajustes", 20),
+            ToolPrice("tool:videoeffects", "editor", "Efectos de vídeo", 30),
+            ToolPrice("tool:bodyeffects", "editor", "Efectos de cuerpo", 50),
+            ToolPrice("tool:bgcolor", "editor", "Color de fondo", 10),
+            ToolPrice("tool:bgimage", "editor", "Imagen de fondo", 15),
+            ToolPrice("tool:bgblur", "editor", "Desenfoque de fondo", 20),
+            ToolPrice("tool:entercaptions", "editor", "Escribir subtítulos", 15),
+            ToolPrice("tool:captiontemplates", "editor", "Plantillas de subtítulos", 30),
+            ToolPrice("tool:importcaptions", "editor", "Importar subtítulos", 10),
+            ToolPrice("tool:exportcaptions", "editor", "Exportar subtítulos", 15),
+            ToolPrice("tool:normal", "editor", "Velocidad normal", 10),
+            ToolPrice("tool:curve", "editor", "Curva de velocidad", 30),
+            ToolPrice("tool:rotate", "editor", "Rotar", 5),
+            ToolPrice("tool:mirror", "editor", "Espejo", 5),
+            ToolPrice("tool:advanced", "editor", "Avanzado", 30),
+            ToolPrice("tool:autoremove", "editor", "Eliminación automática", 100),
+            ToolPrice("tool:customremove", "editor", "Eliminación personalizada", 100),
+            ToolPrice("tool:chroma", "editor", "Croma", 50),
+            ToolPrice("tool:changebg", "editor", "Cambiar fondo", 50),
+            ToolPrice("tool:split", "editor", "Dividir", 5),
+            ToolPrice("tool:duplicate", "editor", "Duplicar", 5),
+            ToolPrice("tool:delete", "editor", "Eliminar", 5),
+            ToolPrice("tool:graphs", "editor", "Gráficas", 30),
+            ToolPrice("tool:layer", "editor", "Capas", 10),
+            ToolPrice("tool:animation", "editor", "Animación", 20),
+            ToolPrice("tool:multiselect", "editor", "Selección múltiple", 10),
+            ToolPrice("tool:basic", "editor", "Básico", 10),
+            ToolPrice("tool:tracking", "editor", "Rastreo", 50),
+            ToolPrice("tool:style", "editor", "Estilo", 15),
+            ToolPrice("tool:editcaptions", "editor", "Editar subtítulos", 15),
+            ToolPrice("tool:tts", "editor", "Texto a voz", 30),
+            ToolPrice("tool:volume", "editor", "Volumen", 5),
+            ToolPrice("tool:blend", "editor", "Fusión", 20),
+            ToolPrice("tool:beats", "editor", "Ritmo", 20),
+            ToolPrice("tool:crop", "editor", "Recortar", 10),
+            ToolPrice("tool:replace", "editor", "Reemplazar", 10),
+            ToolPrice("tool:tooverlay", "editor", "Mover a capa", 10),
+            ToolPrice("tool:tomain", "editor", "Mover a principal", 10),
+            ToolPrice("tool:enhancequality", "editor", "Mejorar calidad", 100),
+            ToolPrice("tool:relight", "editor", "Reiluminar", 50),
+            ToolPrice("tool:opacity", "editor", "Opacidad", 10),
+            ToolPrice("tool:motionblur", "editor", "Desenfoque de movimiento", 50),
+            ToolPrice("tool:transform", "editor", "Transformar", 10),
+            ToolPrice("tool:autoreframe", "editor", "Reencuadre automático", 50),
+            ToolPrice("tool:stabilize", "editor", "Estabilizar", 50),
+            ToolPrice("tool:cameratracking", "editor", "Rastreo de cámara", 100),
+            ToolPrice("tool:recover", "editor", "Recuperar audio", 10),
+            ToolPrice("tool:extract", "editor", "Extraer audio", 20),
+            ToolPrice("tool:isolate", "editor", "Aislar voz", 100),
+            ToolPrice("tool:noise", "editor", "Reducir ruido", 30),
+            ToolPrice("tool:voice", "editor", "Efectos de voz", 30),
+            ToolPrice("tool:freeze", "editor", "Congelar fotograma", 15),
+            ToolPrice("tool:reverse", "editor", "Invertir", 30),
+            ToolPrice("tool:mask", "editor", "Máscara", 30),
+            ToolPrice("tool:record", "editor", "Grabar voz", 20),
+            ToolPrice("tool:fade", "editor", "Fundido", 10),
+            ToolPrice("tool:lasting", "editor", "Durar todo el vídeo", 5),
+            ToolPrice("tool:texteffects", "editor", "Efectos de texto", 20),
+            ToolPrice("tool:autosplit", "editor", "Autodividir texto", 20),
+            ToolPrice("tool:object", "editor", "Objeto de efecto", 15),
+            ToolPrice("tool:addtext", "editor", "Añadir texto", 10),
+            ToolPrice("tool:unlink", "editor", "Desenlazar / Enlazar", 5),
+            // Modifications & Resources
+            ToolPrice("mod:filter", "mod", "Aplicar filtro", 15),
+            ToolPrice("mod:effect", "mod", "Aplicar efecto", 20),
+            ToolPrice("mod:audio_fx", "mod", "Aplicar efecto de voz", 30),
+            ToolPrice("mod:transition", "mod", "Aplicar transición", 20),
+            ToolPrice("mod:animation", "mod", "Aplicar animación", 20),
+            ToolPrice("mod:font", "mod", "Aplicar fuente", 10),
+            ToolPrice("mod:text_style", "mod", "Estilo o look de texto", 15),
+            ToolPrice("mod:sticker", "mod", "Añadir sticker", 10),
+            ToolPrice("mod:sound", "mod", "Usar sonido", 15),
+            ToolPrice("mod:soundfx", "mod", "Usar efecto de sonido", 15),
+            ToolPrice("mod:adjust", "mod", "Ajustes de color", 15),
+            ToolPrice("mod:preset", "mod", "Aplicar ajuste predefinido", 20),
+            ToolPrice("mod:template", "mod", "Usar plantilla", 30),
+            ToolPrice("mod:bg", "mod", "Cambiar fondo", 20),
+            ToolPrice("mod:cleaner", "mod", "Limpieza de audio", 30),
+            // Exports & Share
+            ToolPrice("export:video_480", "export", "Exportar vídeo 480p", 15),
+            ToolPrice("export:video_720", "export", "Exportar vídeo 720p", 30),
+            ToolPrice("export:video_1080", "export", "Exportar vídeo 1080p", 50),
+            ToolPrice("export:video_1440", "export", "Exportar vídeo 2K", 100),
+            ToolPrice("export:video_2160", "export", "Exportar vídeo 4K", 100),
+            ToolPrice("export:gif", "export", "Exportar GIF", 20),
+            ToolPrice("export:photo", "export", "Guardar foto", 10),
+            ToolPrice("export:share", "export", "Compartir exportación", 5),
+        )
+        priceSeeds.forEach { tp ->
+            val cv = ContentValues().apply {
+                put("key", tp.key)
+                put("category", tp.category)
+                put("label", tp.label)
+                put("price", tp.price)
+            }
+            db.insertWithOnConflict("tool_prices", null, cv, SQLiteDatabase.CONFLICT_IGNORE)
         }
     }
 
@@ -518,99 +677,84 @@ class NexCutLocalStore(context: Context) :
         }
     }
 
-    // ── Store & Purchases ──
+    // ── Direct Tool & Modification Pricing / Charging ──
 
-    fun storeItems(token: String?): List<StoreItem> {
+    fun toolPrices(): List<ToolPrice> {
         val db = readableDatabase
-        val ownedMap = mutableMapOf<String, Pair<Long, String>>()
-        if (!token.isNullOrBlank()) {
-            val uid = findUserIdOrNull(db, token)
-            if (uid != null) {
-                db.rawQuery(
-                    "SELECT item_id, price_paid, purchased_at FROM user_purchases WHERE user_id = ?",
-                    arrayOf(uid),
-                ).use { c ->
-                    while (c.moveToNext()) {
-                        ownedMap[c.getString(0)] = c.getLong(1) to c.getString(2)
-                    }
-                }
-            }
-        }
-        val items = mutableListOf<StoreItem>()
+        val list = mutableListOf<ToolPrice>()
         db.rawQuery(
-            """
-            SELECT id, category, name, description, price, is_active, is_featured, asset_key
-            FROM store_items
-            WHERE is_active = 1
-            ORDER BY is_featured DESC, category ASC, price ASC
-            """.trimIndent(),
+            "SELECT key, category, label, price FROM tool_prices ORDER BY category ASC, label ASC",
             null,
         ).use { c ->
             while (c.moveToNext()) {
-                val id = c.getString(0)
-                val ownedInfo = ownedMap[id]
-                items.add(
-                    StoreItem(
-                        id = id,
-                        category = c.getString(1),
-                        name = c.getString(2),
-                        description = c.getString(3),
-                        price = c.getLong(4),
-                        isActive = c.getInt(5) == 1,
-                        isFeatured = c.getInt(6) == 1,
-                        assetKey = c.getString(7),
-                        owned = ownedInfo != null,
-                        pricePaid = ownedInfo?.first,
-                        purchasedAt = ownedInfo?.second,
-                    ),
-                )
+                list.add(ToolPrice(c.getString(0), c.getString(1), c.getString(2), c.getInt(3)))
             }
         }
-        return items
+        return list
     }
 
-    fun purchaseItem(token: String, itemId: String): AccountUser {
+    fun chargedKeys(token: String?): Set<String> {
+        if (token.isNullOrBlank()) return emptySet()
+        val db = readableDatabase
+        val uid = findUserIdOrNull(db, token) ?: return emptySet()
+        val set = mutableSetOf<String>()
+        db.rawQuery(
+            "SELECT charge_key FROM tool_charges WHERE user_id = ?",
+            arrayOf(uid),
+        ).use { c ->
+            while (c.moveToNext()) set.add(c.getString(0))
+        }
+        return set
+    }
+
+    fun chargeTool(token: String, priceKey: String, chargeKey: String, label: String): ChargeResult {
         val db = writableDatabase
         db.beginTransaction()
         try {
             val userId = requireUserId(db, token)
-            val item = db.rawQuery(
-                "SELECT id, name, price, is_active FROM store_items WHERE id = ? LIMIT 1",
-                arrayOf(itemId),
+            val alreadyPaid = db.rawQuery(
+                "SELECT 1 FROM tool_charges WHERE user_id = ? AND charge_key = ? LIMIT 1",
+                arrayOf(userId, chargeKey),
+            ).use { it.moveToFirst() }
+            if (alreadyPaid) {
+                val bal = currentBalanceLocked(db, userId)
+                db.setTransactionSuccessful()
+                return ChargeResult(chargedNc = 0L, balance = bal, alreadyPaid = true, label = label)
+            }
+
+            val priceRow = db.rawQuery(
+                "SELECT price, label FROM tool_prices WHERE key = ? LIMIT 1",
+                arrayOf(priceKey),
             ).use { c ->
-                if (!c.moveToFirst() || c.getInt(3) != 1) {
-                    throw LocalEconomyException("Este artículo no está disponible.", 404)
-                }
-                Triple(c.getString(0), c.getString(1), c.getLong(2))
+                if (c.moveToFirst()) c.getInt(0) to c.getString(1) else null
             }
-            db.rawQuery(
-                "SELECT 1 FROM user_purchases WHERE user_id = ? AND item_id = ? LIMIT 1",
-                arrayOf(userId, item.first),
-            ).use { c ->
-                if (c.moveToFirst()) throw LocalEconomyException("Ya adquiriste este artículo.", 409)
+            val price = (priceRow?.first ?: 10).coerceAtLeast(0).toLong()
+            val cleanLabel = label.trim().ifBlank { priceRow?.second ?: priceKey }.take(120)
+            val bal = currentBalanceLocked(db, userId)
+            if (price > 0L && bal < price) {
+                throw LocalEconomyException(
+                    "NEXCOINS insuficientes. Necesitas ${formatNc(price)} NC (tienes ${formatNc(bal)} NC).",
+                    402,
+                )
             }
-            val balance = currentBalanceLocked(db, userId)
-            val price = item.third
-            if (balance < price) {
-                throw LocalEconomyException("Saldo insuficiente. Necesitas ${formatNc(price)} NC.")
-            }
-            adjustBalanceLocked(
-                db = db,
-                userId = userId,
-                delta = -price,
-                kind = "purchase",
-                description = "Compra: ${item.second}",
-            )
+            val nextBal = if (price > 0L) {
+                adjustBalanceLocked(
+                    db = db,
+                    userId = userId,
+                    delta = -price,
+                    kind = "tool_charge",
+                    description = cleanLabel,
+                )
+            } else bal
             val cv = ContentValues().apply {
                 put("user_id", userId)
-                put("item_id", item.first)
+                put("charge_key", chargeKey.take(200))
                 put("price_paid", price)
-                put("purchased_at", nowIso())
+                put("created_at", nowIso())
             }
-            db.insertOrThrow("user_purchases", null, cv)
-            val updated = loadUserLocked(db, userId)
+            db.insertWithOnConflict("tool_charges", null, cv, SQLiteDatabase.CONFLICT_IGNORE)
             db.setTransactionSuccessful()
-            return updated
+            return ChargeResult(chargedNc = price, balance = nextBal, alreadyPaid = false, label = cleanLabel)
         } finally {
             db.endTransaction()
         }
@@ -787,9 +931,9 @@ class NexCutLocalStore(context: Context) :
         requireAdmin(db, token)
         val users = scalarInt(db, "SELECT COUNT(*) FROM users")
         val totalCoins = scalarLong(db, "SELECT COALESCE(SUM(balance), 0) FROM users")
-        val activeItems = scalarInt(db, "SELECT COUNT(*) FROM store_items WHERE is_active = 1")
+        val toolPricesCount = scalarInt(db, "SELECT COUNT(*) FROM tool_prices")
         val activeMissions = scalarInt(db, "SELECT COUNT(*) FROM missions WHERE is_active = 1")
-        return AdminOverview(users, totalCoins, activeItems, activeMissions, loadSettingsLocked(db))
+        return AdminOverview(users, totalCoins, toolPricesCount, activeMissions, loadSettingsLocked(db))
     }
 
     fun adminUsers(token: String, query: String): List<AdminUser> {
@@ -889,71 +1033,25 @@ class NexCutLocalStore(context: Context) :
         }
     }
 
-    fun adminStoreItems(token: String): List<StoreItem> {
+    fun adminToolPrices(token: String): List<ToolPrice> {
         val db = readableDatabase
         requireAdmin(db, token)
-        val items = mutableListOf<StoreItem>()
-        db.rawQuery(
-            "SELECT id, category, name, description, price, is_active, is_featured, asset_key FROM store_items ORDER BY category ASC, name ASC",
-            null,
-        ).use { c ->
-            while (c.moveToNext()) {
-                items.add(
-                    StoreItem(
-                        id = c.getString(0),
-                        category = c.getString(1),
-                        name = c.getString(2),
-                        description = c.getString(3),
-                        price = c.getLong(4),
-                        isActive = c.getInt(5) == 1,
-                        isFeatured = c.getInt(6) == 1,
-                        assetKey = c.getString(7),
-                        owned = false,
-                    ),
-                )
-            }
-        }
-        return items
+        return toolPrices()
     }
 
-    fun adminCreateStoreItem(token: String, category: String, name: String, description: String, price: Long, featured: Boolean) {
-        if (name.trim().length < 2) throw LocalEconomyException("Introduce un nombre válido.")
-        if (price < 0L) throw LocalEconomyException("El precio no puede ser negativo.")
+    fun adminUpdateToolPrice(token: String, key: String, price: Int) {
+        if (price < 0) throw LocalEconomyException("El precio no puede ser negativo.")
         val db = writableDatabase
         db.beginTransaction()
         try {
             requireAdmin(db, token)
-            val id = "itm_${UUID.randomUUID().toString().replace("-", "").take(12)}"
-            val cv = ContentValues().apply {
-                put("id", id)
-                put("category", category.trim().ifBlank { "extras" })
-                put("name", name.trim().take(80))
-                put("description", description.trim().take(200))
-                put("price", price)
-                put("is_active", 1)
-                put("is_featured", if (featured) 1 else 0)
-                put("asset_key", "$category:$id")
-                put("created_at", nowIso())
-            }
-            db.insertOrThrow("store_items", null, cv)
-            db.setTransactionSuccessful()
-        } finally {
-            db.endTransaction()
-        }
-    }
-
-    fun adminUpdateStoreItem(token: String, itemId: String, price: Long, active: Boolean) {
-        if (price < 0L) throw LocalEconomyException("El precio no puede ser negativo.")
-        val db = writableDatabase
-        db.beginTransaction()
-        try {
-            requireAdmin(db, token)
-            val cv = ContentValues().apply {
-                put("price", price)
-                put("is_active", if (active) 1 else 0)
-            }
-            val rows = db.update("store_items", cv, "id = ?", arrayOf(itemId))
-            if (rows == 0) throw LocalEconomyException("Artículo no encontrado.", 404)
+            val rows = db.update(
+                "tool_prices",
+                ContentValues().apply { put("price", price) },
+                "key = ?",
+                arrayOf(key),
+            )
+            if (rows == 0) throw LocalEconomyException("Herramienta no encontrada.", 404)
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
@@ -1380,7 +1478,7 @@ class NexCutLocalStore(context: Context) :
 
     companion object {
         private const val DB_NAME = "nexcut_economy.db"
-        private const val DB_VERSION = 1
+        private const val DB_VERSION = 2
         private const val PBKDF2_ITERATIONS = 120_000
         private const val SESSION_TTL_MS = 30L * 24L * 60L * 60L * 1000L
         const val ADMIN_EMAIL = "fedezyljx@gmail.com"

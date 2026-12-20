@@ -85,10 +85,24 @@ data class CoinTransaction(
     val createdAt: String,
 )
 
+data class ToolPrice(
+    val key: String,
+    val category: String,
+    val label: String,
+    val price: Int,
+)
+
+data class ChargeResult(
+    val chargedNc: Long,
+    val balance: Long,
+    val alreadyPaid: Boolean,
+    val label: String,
+)
+
 data class AdminOverview(
     val users: Int,
     val totalCoins: Long,
-    val activeStoreItems: Int,
+    val toolPricesCount: Int,
     val activeMissions: Int,
     val settings: Map<String, Int>,
 )
@@ -126,6 +140,19 @@ data class DailyClaimResult(
     val user: AccountUser,
 )
 
+val ALLOWED_NC_PRICES: List<Int> = listOf(5, 10, 15, 20, 30, 50, 100)
+
+val TOOL_PRICE_CATEGORY_LABELS: List<Pair<String, String>> = listOf(
+    "all" to "Todo",
+    "home" to "Inicio",
+    "editor" to "Editor",
+    "mod" to "Modificaciones",
+    "export" to "Exportación",
+)
+
+fun toolPriceCategoryLabel(key: String): String =
+    TOOL_PRICE_CATEGORY_LABELS.firstOrNull { it.first == key }?.second ?: key
+
 val STORE_CATEGORY_LABELS: List<Pair<String, String>> = listOf(
     "all" to "Todo",
     "owned" to "Adquiridos",
@@ -159,16 +186,16 @@ fun formatNcShort(amount: Long): String = when {
 const val NEXCUT_TERMS_TEXT = """TÉRMINOS Y CONDICIONES — CUENTA NEXCUT
 
 1. Cuenta de usuario
-Para usar el saldo de NEXCOINS (NC), la tienda, las misiones y las recompensas diarias es necesario crear una cuenta con correo válido y contraseña segura.
+Para usar el saldo de NEXCOINS (NC), las herramientas de pago, las misiones y las recompensas diarias es necesario crear una cuenta con correo válido y contraseña segura.
 
 2. Moneda virtual NEXCOINS (NC)
-NEXCOINS es una moneda virtual interna de NEXCUT utilizada exclusivamente para desbloquear y adquirir recursos y contenido adicional dentro de la aplicación. No tiene valor monetario fuera de NEXCUT ni puede canjearse por dinero real.
+NEXCOINS es una moneda virtual interna de NEXCUT utilizada directamente dentro de cada herramienta, efecto, filtro, ajuste, recurso y exportación de la aplicación. No tiene valor monetario fuera de NEXCUT ni puede canjearse por dinero real.
 
-3. Funciones básicas gratuitas
-Las herramientas esenciales de edición de vídeo y foto en NEXCUT permanecen disponibles de forma gratuita.
+3. Precios transparentes
+Cada herramienta, modificación, recurso y exportación muestra su precio en NEXCOINS antes de aplicarse o completarse. Las exportaciones únicamente se cobran cuando finalizan correctamente.
 
 4. Integridad y seguridad
-Todas las recompensas, rachas diarias, misiones, compras e historial de saldo se validan de forma segura dentro de la aplicación. Cualquier intento de duplicación, manipulación o uso indebido puede resultar en el ajuste de saldo o suspensión de la cuenta.
+Todas las recompensas, rachas diarias, misiones, cobros e historial de saldo se validan de forma atómica dentro de la aplicación para evitar cobros duplicados.
 
 5. Propiedad y licencia
 NEXCUT es desarrollado bajo la identidad de VEYRION (Copyright © 2026 VEYRION)."""

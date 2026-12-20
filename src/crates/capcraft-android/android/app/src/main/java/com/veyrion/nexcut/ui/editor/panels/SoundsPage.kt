@@ -251,10 +251,18 @@ fun SoundsPage(vm: EditorViewModel) {
         }.onFailure { playing = null }
     }
     fun use(s: Sound) {
-        runCatching { player.reset() }
-        ready = false
-        take(s.uri)
-        vm.panel = null
+        val chargeKey = "proj:${vm.path}:sound:${s.uri}"
+        com.veyrion.nexcut.account.NexCutEconomy.chargeAndRun(
+            priceKey = "mod:sound",
+            chargeKey = chargeKey,
+            label = "Sonido: ${s.title.ifEmpty { "Audio" }}",
+            onError = { vm.message = it },
+        ) {
+            runCatching { player.reset() }
+            ready = false
+            take(s.uri)
+            vm.panel = null
+        }
     }
 
     val entered = remember { MutableTransitionState(false).apply { targetState = true } }
@@ -568,6 +576,11 @@ private fun SoundRow(
                     Glyph(LucideIcons.Bookmark, if (kept) Palette.Accent else Color.White, size = 19.dp, description = "Guardar")
                 }
                 Spacer(Modifier.width(4.dp))
+                com.veyrion.nexcut.account.CoinPriceBadge(
+                    price = com.veyrion.nexcut.account.NexCutEconomy.priceOf("mod:sound"),
+                    compact = true,
+                )
+                Spacer(Modifier.width(6.dp))
                 Box(
                     Modifier
                         .size(34.dp)

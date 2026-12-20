@@ -431,6 +431,8 @@ fun GridTile(
     selected: Boolean,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
+    price: Int? = null,
+    paid: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     Column(
@@ -451,7 +453,17 @@ fun GridTile(
                 .background(Color(0xFF333333))
                 .then(if (selected) Modifier.border(2.dp, Color.White, RoundedCornerShape(8.dp)) else Modifier),
             contentAlignment = Alignment.Center,
-        ) { content() }
+        ) {
+            content()
+            if (price != null) {
+                com.veyrion.nexcut.account.CoinPriceBadge(
+                    price = price,
+                    compact = true,
+                    paid = paid,
+                    modifier = Modifier.align(Alignment.TopStart).padding(3.dp),
+                )
+            }
+        }
         Spacer(Modifier.height(6.dp))
         Text(
             label,
@@ -1079,15 +1091,32 @@ private fun TransitionPanel(vm: EditorViewModel, clipId: String) {
                     }
                 } else {
                     val p = shown[i - none]
+                    val chargeKey = "proj:${vm.path}:tr:$clipId:${p.id}"
+                    val paid = com.veyrion.nexcut.account.NexCutEconomy.isCharged(chargeKey)
                     GridTile(
                         p.name,
                         chosen == p.id,
                         onClick = {
-                            chosen = p.id
-                            browsing = false
-                            applyTo(p.id, duration, false)
+                            if (paid || chosen == p.id) {
+                                chosen = p.id
+                                browsing = false
+                                applyTo(p.id, duration, false)
+                            } else {
+                                com.veyrion.nexcut.account.NexCutEconomy.chargeAndRun(
+                                    priceKey = "mod:transition",
+                                    chargeKey = chargeKey,
+                                    label = "Transición: ${p.name}",
+                                    onError = { vm.message = it },
+                                ) {
+                                    chosen = p.id
+                                    browsing = false
+                                    applyTo(p.id, duration, false)
+                                }
+                            }
                         },
                         onLongClick = { vm.message = if (Favorites.toggle(context, "transition", p.id)) "Added to favorites" else "Removed from favorites" },
+                        price = com.veyrion.nexcut.account.NexCutEconomy.priceOf("mod:transition"),
+                        paid = paid,
                     ) {
                         TransitionGlyph(p.id, playing = true, from = from, to = to, modifier = Modifier.fillMaxSize())
                         if (p.id in kept) {

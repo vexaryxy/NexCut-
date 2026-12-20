@@ -130,6 +130,148 @@ fun FlameStreakMark(modifier: Modifier = Modifier, size: Dp = 16.dp, active: Boo
     }
 }
 
+/**
+ * Compact coin icon + NEXCOINS price badge placed directly inside tools, tiles, and export controls.
+ * Shows a subtle green check when already paid for the current item/action to avoid duplicate charges.
+ */
+@Composable
+fun CoinPriceBadge(
+    price: Int,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    paid: Boolean = false,
+) {
+    val bg = when {
+        paid -> Color(0xCC0D2E1B)
+        else -> Color(0xCC1B1608)
+    }
+    val border = when {
+        paid -> Color(0xFF4ADE80).copy(alpha = 0.55f)
+        else -> Palette.Gold.copy(alpha = 0.55f)
+    }
+    val textColor = when {
+        paid -> Color(0xFF4ADE80)
+        else -> Palette.Gold
+    }
+    Row(
+        modifier
+            .clip(RoundedCornerShape(Radii.Pill))
+            .background(bg)
+            .border(0.6.dp, border, RoundedCornerShape(Radii.Pill))
+            .padding(
+                horizontal = if (compact) 4.dp else 6.dp,
+                vertical = if (compact) 1.5.dp else 2.5.dp,
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 2.5.dp else 3.5.dp),
+    ) {
+        if (paid) {
+            Glyph(LucideIcons.Check, textColor, size = if (compact) 8.dp else 10.dp)
+            Text(
+                "OK",
+                style = Type.Tiny.copy(
+                    color = textColor,
+                    fontSize = if (compact) 8.sp else 9.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    lineHeight = if (compact) 9.sp else 11.sp,
+                ),
+                maxLines = 1,
+            )
+        } else {
+            NexCoinMark(size = if (compact) 9.dp else 11.dp)
+            Text(
+                "$price",
+                style = Type.Tiny.copy(
+                    color = textColor,
+                    fontSize = if (compact) 8.5.sp else 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    lineHeight = if (compact) 9.5.sp else 11.sp,
+                ),
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/** Confirmation dialog displaying the exact NC price and current balance before a paid action. */
+@Composable
+fun ConfirmChargeDialog(
+    title: String,
+    price: Int,
+    balance: Long,
+    subtitle: String? = null,
+    confirmLabel: String = "Continuar",
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    val enough = balance >= price.toLong()
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        val shape = RoundedCornerShape(Radii.Dialog)
+        Column(
+            Modifier
+                .padding(24.dp)
+                .fillMaxWidth()
+                .widthIn(max = 360.dp)
+                .clip(shape)
+                .background(Palette.SurfaceElevated)
+                .border(0.75.dp, if (enough) Palette.Gold.copy(alpha = 0.4f) else Palette.Danger.copy(alpha = 0.45f), shape)
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                NexCoinMark(size = 28.dp)
+                Column(Modifier.weight(1f)) {
+                    Text(title, style = Type.Title.copy(fontSize = 17.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (!subtitle.isNullOrBlank()) {
+                        Text(subtitle, style = Type.Caption.copy(color = Palette.TextSecondary), maxLines = 2)
+                    }
+                }
+            }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(Radii.Tile))
+                    .background(Palette.SurfaceCard)
+                    .border(0.75.dp, Palette.HairlineSubtle, RoundedCornerShape(Radii.Tile))
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Coste de la acción", style = Type.Caption)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        NexCoinMark(size = 15.dp)
+                        Text("${formatNc(price.toLong())} NC", style = Type.BodyStrong.copy(color = Palette.Gold, fontSize = 16.sp))
+                    }
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("Tu saldo", style = Type.Caption)
+                    Text(
+                        "${formatNc(balance)} NC",
+                        style = Type.BodyStrong.copy(
+                            color = if (enough) Color.White else Palette.Danger,
+                            fontSize = 14.sp,
+                        ),
+                    )
+                }
+            }
+            if (!enough) {
+                Text(
+                    "No tienes suficientes NEXCOINS. Reclama tu recompensa diaria o completa misiones para ganar más NC.",
+                    style = Type.Small.copy(color = Palette.Danger, lineHeight = 17.sp),
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SecondaryButton("Cancelar", Modifier.weight(1f), onClick = onDismiss)
+                if (enough) {
+                    PrimaryButton(confirmLabel, Modifier.weight(1f), onClick = onConfirm)
+                } else {
+                    PrimaryButton("Entendido", Modifier.weight(1f), onClick = onDismiss)
+                }
+            }
+        }
+    }
+}
+
 /** Compact Home header chip showing the daily streak. */
 @Composable
 fun StreakHeaderChip(streakDays: Int, canClaim: Boolean, onClick: () -> Unit) {
@@ -340,7 +482,6 @@ fun AuthGateScreen() {
 @Composable
 fun AccountScreen(
     onBack: () -> Unit,
-    onOpenStore: () -> Unit,
     onOpenRewards: () -> Unit,
     onOpenAdmin: () -> Unit,
 ) {
@@ -399,7 +540,6 @@ fun AccountScreen(
             } else {
                 SignedInAccountBody(
                     user = user,
-                    onOpenStore = onOpenStore,
                     onOpenRewards = onOpenRewards,
                     onOpenAdmin = onOpenAdmin,
                     onLogout = { NexCutEconomy.logout() },
@@ -811,7 +951,6 @@ private fun AuthForms(
 @Composable
 private fun SignedInAccountBody(
     user: AccountUser,
-    onOpenStore: () -> Unit,
     onOpenRewards: () -> Unit,
     onOpenAdmin: () -> Unit,
     onLogout: () -> Unit,
@@ -898,19 +1037,12 @@ private fun SignedInAccountBody(
             }
         }
 
-        // Quick action tiles
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PrimaryButton(
-                label = if (user.canClaimDaily) "Reclamar 2.500 NC" else "Recompensas",
-                modifier = Modifier.weight(1f),
-                onClick = onOpenRewards,
-            )
-            SecondaryButton(
-                label = "Tienda NC",
-                modifier = Modifier.weight(1f),
-                onClick = onOpenStore,
-            )
-        }
+        // Quick action
+        PrimaryButton(
+            label = if (user.canClaimDaily) "Reclamar 2.500 NC diarios" else "Recompensas y misiones",
+            modifier = Modifier.fillMaxWidth(),
+            onClick = onOpenRewards,
+        )
 
         if (user.isAdmin) {
             val adminShape = RoundedCornerShape(Radii.Card)

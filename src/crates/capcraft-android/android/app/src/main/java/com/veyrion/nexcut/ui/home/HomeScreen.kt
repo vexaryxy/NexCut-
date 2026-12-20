@@ -125,9 +125,10 @@ import java.util.Locale
 import com.veyrion.nexcut.account.AccountScreen
 import com.veyrion.nexcut.account.AdminPanelScreen
 import com.veyrion.nexcut.account.CoinBalanceChip
+import com.veyrion.nexcut.account.CoinPriceBadge
+import com.veyrion.nexcut.account.ConfirmChargeDialog
 import com.veyrion.nexcut.account.NexCutEconomy
 import com.veyrion.nexcut.account.RewardsScreen
-import com.veyrion.nexcut.account.StoreScreen
 import com.veyrion.nexcut.account.StreakHeaderChip
 import com.veyrion.nexcut.account.formatNc
 import kotlinx.coroutines.launch
@@ -371,6 +372,12 @@ fun HomeScreen(
 
     var audioTools by remember { mutableStateOf(false) }
     var photoTools by remember { mutableStateOf(false) }
+    var pendingCharge by remember { mutableStateOf<Triple<String, String, () -> Unit>?>(null) }
+
+    fun requestToolCharge(id: String, label: String, action: () -> Unit) {
+        val priceKey = "tool:$id"
+        pendingCharge = Triple(priceKey, label, action)
+    }
     // Shoot and record: the phone's camera records into our cache, and what it records starts a project
     val homeContext = LocalContext.current
     var capture by remember { mutableStateOf<Uri?>(null) }
@@ -432,12 +439,12 @@ fun HomeScreen(
                                     startProject(uris, "photo")
                                 }
                             },
-                            onShortcut = {
-                                when (it.id) {
-                                    "camera" -> shoot()
+                            onShortcut = { s ->
+                                when (s.id) {
+                                    "camera" -> requestToolCharge(s.id, s.label) { shoot() }
                                     "audiotools" -> audioTools = true
                                     "phototools" -> photoTools = true
-                                    else -> shortcut(it.id, it.videoOnly)
+                                    else -> requestToolCharge(s.id, s.label) { shortcut(s.id, s.videoOnly) }
                                 }
                             },
                             onOpen = { edit(it.path, emptyList(), null) },
@@ -460,11 +467,6 @@ fun HomeScreen(
                             onShowTrash = { showingTrash = it; managing = null },
                             onTrashMenu = { trashMenu = it },
                         )
-                        2 -> StoreScreen(
-                            onOpenAccount = { showAccount = true },
-                            onOpenRewards = { showRewards = true },
-                            onMessage = { message = it },
-                        )
                         else -> MeTab(
                             projects = projects.orEmpty(),
                             trash = trash.orEmpty(),
@@ -480,7 +482,6 @@ fun HomeScreen(
                             },
                             onOpenAccount = { showAccount = true },
                             onOpenRewards = { showRewards = true },
-                            onOpenStore = { tab = 2 },
                             onOpenAdmin = { showAdmin = true },
                             onLicences = { licences = true },
                             onAbout = { about = true },
@@ -512,7 +513,8 @@ fun HomeScreen(
         ) {
             ToolsSheet("Herramientas de audio", AUDIO_TOOLS, onClose = { audioTools = false }) { id ->
                 audioTools = false
-                shortcut(id, videoOnly = true)
+                val label = AUDIO_TOOLS.firstOrNull { it.first == id }?.second ?: id
+                requestToolCharge(id, label) { shortcut(id, videoOnly = true) }
             }
         }
         AnimatedVisibility(
@@ -522,15 +524,42 @@ fun HomeScreen(
         ) {
             ToolsSheet("Herramientas de foto", PHOTO_TOOLS, onClose = { photoTools = false }) { id ->
                 photoTools = false
-                val kinds = when (id) {
-                    "collage" -> com.veyrion.nexcut.ui.common.MediaKinds.BOTH
-                    "lighting" -> com.veyrion.nexcut.ui.common.MediaKinds.IMAGE
-                    else -> com.veyrion.nexcut.ui.common.MediaKinds.VIDEO
-                }
-                com.veyrion.nexcut.ui.common.MediaPick.open(kinds, multiple = id == "collage", onCancel = {}) { uris ->
-                    startProject(uris.take(9), id)
+                val label = PHOTO_TOOLS.firstOrNull { it.first == id }?.second ?: id
+                requestToolCharge(id, label) {
+                    val kinds = when (id) {
+                        "collage" -> com.veyrion.nexcut.ui.common.MediaKinds.BOTH
+                        "lighting" -> com.veyrion.nexcut.ui.common.MediaKinds.IMAGE
+                        else -> com.veyrion.nexcut.ui.common.MediaKinds.VIDEO
+                    }
+                    com.veyrion.nexcut.ui.common.MediaPick.open(kinds, multiple = id == "collage", onCancel = {}) { uris ->
+                        startProject(uris.take(9), id)
+                    }
                 }
             }
+        }
+
+        pendingCharge?.let { (priceKey, label, action) ->
+            val price = NexCutEconomy.priceOf(priceKey)
+            ConfirmChargeDialog(
+                title = label,
+                price = price,
+                balance = NexCutEconomy.balance,
+                subtitle = "Se descontarán $price NC al usar esta herramienta",
+                confirmLabel = "Usar ($price NC)",
+                onDismiss = { pendingCharge = null },
+                onConfirm = {
+                    pendingCharge = null
+                    val chargeKey = "home:$priceKey:${System.currentTimeMillis() / 60_000L}"
+                    NexCutEconomy.chargeAndRun(
+                        priceKey = priceKey,
+                        chargeKey = chargeKey,
+                        label = "Herramienta: $label",
+                        onError = { message = it },
+                    ) {
+                        action()
+                    }
+                },
+            )
         }
 
         if (deletingMany) {
@@ -638,10 +667,6 @@ fun HomeScreen(
         ) {
             AccountScreen(
                 onBack = { showAccount = false },
-                onOpenStore = {
-                    showAccount = false
-                    tab = 2
-                },
                 onOpenRewards = {
                     showAccount = false
                     showRewards = true
@@ -935,34 +960,37 @@ private fun EditTab(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     row.forEach { s ->
+                        val price = NexCutEconomy.priceOf("tool:${s.id}")
                         Column(
                             Modifier
                                 .weight(1f)
-                                .height(78.dp)
+                                .height(88.dp)
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(Color(0xFF111216))
                                 .border(0.75.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
                                 .clickable { onShortcut(s) }
-                                .padding(horizontal = 6.dp, vertical = 10.dp),
+                                .padding(horizontal = 6.dp, vertical = 8.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
                             Box(
                                 Modifier
-                                    .size(34.dp)
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .size(32.dp)
+                                    .clip(RoundedCornerShape(9.dp))
                                     .background(Color(0xFF1B1E24)),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Glyph(s.icon, Color.White.copy(alpha = 0.94f), size = 19.dp)
+                                Glyph(s.icon, Color.White.copy(alpha = 0.94f), size = 18.dp)
                             }
-                            Spacer(Modifier.height(7.dp))
+                            Spacer(Modifier.height(5.dp))
                             Text(
                                 s.label,
-                                style = ink(12f, FontWeight.Medium, Color(0xFFE5E7EB)),
+                                style = ink(11.5f, FontWeight.Medium, Color(0xFFE5E7EB)),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
+                            Spacer(Modifier.height(4.dp))
+                            CoinPriceBadge(price = price, compact = true)
                         }
                     }
                     repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
@@ -1044,6 +1072,8 @@ private fun ToolsSheet(title: String, tools: List<Triple<String, String, String>
                         Text(line, style = ink(12.5f, color = Palette.TextSecondary), maxLines = 2)
                     }
                     Spacer(Modifier.width(8.dp))
+                    CoinPriceBadge(price = NexCutEconomy.priceOf("tool:$id"))
+                    Spacer(Modifier.width(6.dp))
                     Glyph(LucideIcons.ChevronRight, Palette.TextTertiary, size = 18.dp)
                 }
                 Spacer(Modifier.height(10.dp))
@@ -2051,8 +2081,7 @@ private fun BottomBar(tab: Int, latest: ProjectSummary?, onTab: (Int) -> Unit) {
             listOf(
                 Triple("Editar", LucideIcons.Scissors, 0),
                 Triple("Proyectos", LucideIcons.Folder, 1),
-                Triple("Tienda", LucideIcons.Sparkles, 2),
-                Triple("Ajustes", LucideIcons.Settings2, 3),
+                Triple("Ajustes", LucideIcons.Settings2, 2),
             ).forEach { (label, icon, i) ->
                 val on = tab == i
                 Column(
@@ -2114,7 +2143,6 @@ private fun MeTab(
     onTrashEmptied: (String) -> Unit,
     onOpenAccount: () -> Unit,
     onOpenRewards: () -> Unit,
-    onOpenStore: () -> Unit,
     onOpenAdmin: () -> Unit,
     onLicences: () -> Unit,
     onAbout: () -> Unit,
@@ -2175,7 +2203,7 @@ private fun MeTab(
                             icon = LucideIcons.UserRound,
                             iconTint = Palette.Accent,
                             label = "Iniciar sesión / Registrarse",
-                            description = "Guarda tu saldo, racha y compras en tu cuenta NEXCUT",
+                            description = "Guarda tu saldo, racha y movimientos en tu cuenta NEXCUT",
                             value = null,
                             showDivider = true,
                             onClick = onOpenAccount,
@@ -2187,17 +2215,8 @@ private fun MeTab(
                             description = "Reclama 2.500 NC diarios y misiones",
                             value = "2.500 NC",
                             valuePill = true,
-                            showDivider = true,
-                            onClick = onOpenRewards,
-                        )
-                        SettingRow(
-                            icon = LucideIcons.Sparkles,
-                            iconTint = Palette.Gold,
-                            label = "Tienda NEXCOINS",
-                            description = "Efectos, transiciones, plantillas, fuentes y extras",
-                            value = null,
                             showDivider = false,
-                            onClick = onOpenStore,
+                            onClick = onOpenRewards,
                         )
                     } else {
                         SettingRow(
@@ -2216,17 +2235,8 @@ private fun MeTab(
                             label = "Recompensas diarias y misiones",
                             description = "Racha actual: ${currentUser.streakDays} día${if (currentUser.streakDays == 1) "" else "s"}",
                             value = if (currentUser.canClaimDaily) "Reclamar" else "Al día",
-                            showDivider = true,
-                            onClick = onOpenRewards,
-                        )
-                        SettingRow(
-                            icon = LucideIcons.Sparkles,
-                            iconTint = Palette.Gold,
-                            label = "Tienda NEXCOINS",
-                            description = "${currentUser.ownedItemIds.size} elementos desbloqueados",
-                            value = null,
                             showDivider = currentUser.isAdmin,
-                            onClick = onOpenStore,
+                            onClick = onOpenRewards,
                         )
                         if (currentUser.isAdmin) {
                             SettingRow(

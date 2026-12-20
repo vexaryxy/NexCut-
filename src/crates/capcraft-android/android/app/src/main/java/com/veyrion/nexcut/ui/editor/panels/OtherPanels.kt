@@ -368,22 +368,37 @@ fun AnimationChoices(vm: EditorViewModel, clipId: String, fixedTab: Int? = null,
     val current = when (tab) { 0 -> inAnim; 1 -> outAnim; else -> if (looping) loopAnim else comboAnim }
 
     fun choose(name: String?) {
-        // the words take most of the clip, where an in takes half a second
-        val seconds = if (name in WORD_NAMES && current?.name !in WORD_NAMES) (maxSeconds * 0.8f).coerceAtLeast(0.1f) else current?.seconds ?: when {
-            tab == 2 && looping -> min(1f, maxSeconds)
-            tab == 2 -> maxSeconds
-            else -> min(0.5f, maxSeconds)
-        }
-        val next = name?.let { Chosen(it, seconds) }
-        when (tab) {
-            0 -> { inAnim = next; if (next != null) { comboAnim = null; loopAnim = null } }
-            1 -> { outAnim = next; if (next != null) { comboAnim = null; loopAnim = null } }
-            else -> {
-                if (looping) loopAnim = next else comboAnim = next
-                if (next != null) { inAnim = null; outAnim = null }
+        fun applyChoice() {
+            // the words take most of the clip, where an in takes half a second
+            val seconds = if (name in WORD_NAMES && current?.name !in WORD_NAMES) (maxSeconds * 0.8f).coerceAtLeast(0.1f) else current?.seconds ?: when {
+                tab == 2 && looping -> min(1f, maxSeconds)
+                tab == 2 -> maxSeconds
+                else -> min(0.5f, maxSeconds)
             }
+            val next = name?.let { Chosen(it, seconds) }
+            when (tab) {
+                0 -> { inAnim = next; if (next != null) { comboAnim = null; loopAnim = null } }
+                1 -> { outAnim = next; if (next != null) { comboAnim = null; loopAnim = null } }
+                else -> {
+                    if (looping) loopAnim = next else comboAnim = next
+                    if (next != null) { inAnim = null; outAnim = null }
+                }
+            }
+            apply()
         }
-        apply()
+        if (name == null) {
+            applyChoice()
+            return
+        }
+        val chargeKey = "proj:${vm.path}:anim:${clip.id}:$tab:$name"
+        com.veyrion.nexcut.account.NexCutEconomy.chargeAndRun(
+            priceKey = "mod:animation",
+            chargeKey = chargeKey,
+            label = "Animación: $name",
+            onError = { vm.message = it },
+        ) {
+            applyChoice()
+        }
     }
 
     // in the text panel's tab the bar is drawn here, with its own search and bookmark
@@ -425,11 +440,14 @@ fun AnimationChoices(vm: EditorViewModel, clipId: String, fixedTab: Int? = null,
                 }
             } else {
                 val a = list[i - none]
+                val animChargeKey = "proj:${vm.path}:anim:${clip.id}:$tab:${a.name}"
                 GridTile(
                     a.name,
                     current?.name == a.name,
                     onClick = { choose(a.name) },
                     onLongClick = { vm.message = if (Favorites.toggle(context, "animation", keyOf(a))) "Added to favorites" else "Removed from favorites" },
+                    price = com.veyrion.nexcut.account.NexCutEconomy.priceOf("mod:animation"),
+                    paid = com.veyrion.nexcut.account.NexCutEconomy.isCharged(animChargeKey),
                 ) {
                     AnimGlyph(a, playing = true, picture = picture, modifier = Modifier.fillMaxSize())
                     if (keyOf(a) in keptSet) {

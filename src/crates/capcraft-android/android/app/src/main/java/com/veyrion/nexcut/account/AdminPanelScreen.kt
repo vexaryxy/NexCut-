@@ -60,12 +60,13 @@ fun AdminPanelScreen(
     var tab by remember { mutableStateOf("users") }
     var overview by remember { mutableStateOf<AdminOverview?>(null) }
     var users by remember { mutableStateOf<List<AdminUser>>(emptyList()) }
-    var storeItems by remember { mutableStateOf<List<StoreItem>>(emptyList()) }
+    var toolPrices by remember { mutableStateOf<List<ToolPrice>>(emptyList()) }
     var missions by remember { mutableStateOf<List<MissionItem>>(emptyList()) }
     var search by remember { mutableStateOf("") }
+    var priceFilter by remember { mutableStateOf("all") }
+    var priceSearch by remember { mutableStateOf("") }
     var grantTarget by remember { mutableStateOf<AdminUser?>(null) }
-    var priceTarget by remember { mutableStateOf<StoreItem?>(null) }
-    var showNewItem by remember { mutableStateOf(false) }
+    var priceTarget by remember { mutableStateOf<ToolPrice?>(null) }
     var showNewMission by remember { mutableStateOf(false) }
     var showGiftAll by remember { mutableStateOf(false) }
     var resetResult by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -75,15 +76,15 @@ fun AdminPanelScreen(
             runCatching {
                 val ov = NexCutEconomy.adminOverview()
                 val us = NexCutEconomy.adminUsers(search.trim())
-                val st = NexCutEconomy.adminStoreItems()
+                val tp = NexCutEconomy.adminToolPrices()
                 val ms = NexCutEconomy.adminMissions()
-                listOf(ov, us, st, ms)
+                listOf(ov, us, tp, ms)
             }.onSuccess { b ->
                 overview = b[0] as AdminOverview
                 @Suppress("UNCHECKED_CAST")
                 users = b[1] as List<AdminUser>
                 @Suppress("UNCHECKED_CAST")
-                storeItems = b[2] as List<StoreItem>
+                toolPrices = b[2] as List<ToolPrice>
                 @Suppress("UNCHECKED_CAST")
                 missions = b[3] as List<MissionItem>
             }.onFailure { onMessage(it.message ?: "Error al cargar el panel de administración.") }
@@ -131,7 +132,7 @@ fun AdminPanelScreen(
                 ) {
                     AdminStat("Usuarios", "${ov.users}", Modifier.weight(1f))
                     AdminStat("NC totales", formatNcShort(ov.totalCoins), Modifier.weight(1f))
-                    AdminStat("Tienda", "${ov.activeStoreItems}", Modifier.weight(1f))
+                    AdminStat("Precios", "${ov.toolPricesCount}", Modifier.weight(1f))
                     AdminStat("Misiones", "${ov.activeMissions}", Modifier.weight(1f))
                 }
             }
@@ -146,7 +147,7 @@ fun AdminPanelScreen(
             ) {
                 listOf(
                     "users" to "Usuarios",
-                    "store" to "Tienda",
+                    "prices" to "Precios",
                     "missions" to "Misiones y eventos",
                     "rewards" to "Recompensas",
                 ).forEach { (k, label) ->
@@ -216,9 +217,38 @@ fun AdminPanelScreen(
                         }
                     }
 
-                    "store" -> {
-                        PrimaryButton("Añadir artículo a la tienda", Modifier.fillMaxWidth()) { showNewItem = true }
-                        storeItems.forEach { item ->
+                    "prices" -> {
+                        NexCutTextField(priceSearch, { priceSearch = it }, "Buscar herramienta, efecto o exportación")
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            TOOL_PRICE_CATEGORY_LABELS.forEach { (k, label) ->
+                                val on = priceFilter == k
+                                Box(
+                                    Modifier
+                                        .clip(RoundedCornerShape(Radii.Pill))
+                                        .background(if (on) Palette.Accent else Palette.SurfaceCard)
+                                        .border(0.75.dp, if (on) Palette.Accent else Palette.HairlineSubtle, RoundedCornerShape(Radii.Pill))
+                                        .clickable { priceFilter = k }
+                                        .padding(horizontal = 11.dp, vertical = 6.dp),
+                                ) {
+                                    Text(
+                                        label,
+                                        style = Type.Tiny.copy(
+                                            color = if (on) Palette.OnAccent else Palette.TextSecondary,
+                                            fontWeight = FontWeight.SemiBold,
+                                        ),
+                                    )
+                                }
+                            }
+                        }
+                        val q = priceSearch.trim()
+                        val filtered = toolPrices.filter { item ->
+                            (priceFilter == "all" || item.category == priceFilter) &&
+                                (q.isEmpty() || item.label.contains(q, ignoreCase = true) || item.key.contains(q, ignoreCase = true))
+                        }
+                        filtered.forEach { item ->
                             val shape = RoundedCornerShape(Radii.Card)
                             Row(
                                 Modifier
@@ -230,10 +260,10 @@ fun AdminPanelScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Column(Modifier.weight(1f)) {
-                                    Text(item.name, style = Type.BodyStrong)
-                                    Text("${categoryLabel(item.category)} · ${if (item.isActive) "Activo" else "Oculto"}", style = Type.Caption)
+                                    Text(item.label, style = Type.BodyStrong)
+                                    Text("${toolPriceCategoryLabel(item.category)} · ${item.key}", style = Type.Caption)
                                 }
-                                Text("${formatNc(item.price)} NC", style = Type.BodyStrong.copy(color = Palette.Gold))
+                                CoinPriceBadge(price = item.price)
                                 Spacer(Modifier.width(10.dp))
                                 SecondaryButton("Editar") { priceTarget = item }
                             }
@@ -332,31 +362,15 @@ fun AdminPanelScreen(
     }
 
     priceTarget?.let { item ->
-        AdminPriceDialog(item, onDismiss = { priceTarget = null }) { newPrice, active ->
+        AdminToolPriceDialog(item, onDismiss = { priceTarget = null }) { newPrice ->
             priceTarget = null
             scope.launch {
-                runCatching { NexCutEconomy.adminUpdateStoreItem(item.id, newPrice, active) }
+                runCatching { NexCutEconomy.adminUpdateToolPrice(item.key, newPrice) }
                     .onSuccess {
                         reloadAll()
-                        NexCutEconomy.refreshStorePublic()
-                        onMessage("Precio actualizado")
+                        onMessage("Precio actualizado a $newPrice NC")
                     }
-                    .onFailure { onMessage(it.message ?: "Error al actualizar.") }
-            }
-        }
-    }
-
-    if (showNewItem) {
-        AdminNewStoreItemDialog(onDismiss = { showNewItem = false }) { cat, name, desc, price ->
-            showNewItem = false
-            scope.launch {
-                runCatching {
-                    NexCutEconomy.adminCreateStoreItem(cat, name, desc, price, featured = false)
-                }.onSuccess {
-                    reloadAll()
-                    NexCutEconomy.refreshStorePublic()
-                    onMessage("Artículo añadido")
-                }.onFailure { onMessage(it.message ?: "Error al crear artículo.") }
+                    .onFailure { onMessage(it.message ?: "Error al actualizar precio.") }
             }
         }
     }
@@ -503,79 +517,66 @@ private fun AdminCoinDialog(title: String, onDismiss: () -> Unit, onConfirm: (In
 }
 
 @Composable
-private fun AdminPriceDialog(item: StoreItem, onDismiss: () -> Unit, onSave: (Long, Boolean) -> Unit) {
-    var price by remember { mutableStateOf(item.price.toString()) }
-    var active by remember { mutableStateOf(item.isActive) }
+private fun AdminToolPriceDialog(item: ToolPrice, onDismiss: () -> Unit, onSave: (Int) -> Unit) {
+    var selected by remember(item) { mutableStateOf(item.price) }
+    var custom by remember(item) { mutableStateOf(item.price.toString()) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val shape = RoundedCornerShape(Radii.Dialog)
         Column(
             Modifier
                 .padding(24.dp)
                 .fillMaxWidth()
-                .widthIn(max = 360.dp)
-                .clip(shape)
-                .background(Palette.SurfaceElevated)
-                .border(0.75.dp, Palette.HairlineStrong, shape)
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(item.name, style = Type.Title)
-            NexCutTextField(price, { price = it.filter(Char::isDigit) }, "Precio en NC", keyboardType = KeyboardType.Number)
-            Row(Modifier.fillMaxWidth().clickable { active = !active }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (active) "Estado: Activo en tienda" else "Estado: Oculto", style = Type.Body, modifier = Modifier.weight(1f))
-                Glyph(if (active) LucideIcons.CircleCheck else LucideIcons.CircleX, if (active) Palette.Accent else Palette.Danger, size = 20.dp)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SecondaryButton("Cancelar", Modifier.weight(1f), onClick = onDismiss)
-                PrimaryButton("Guardar", Modifier.weight(1f)) {
-                    val p = price.toLongOrNull() ?: return@PrimaryButton
-                    onSave(p, active)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AdminNewStoreItemDialog(onDismiss: () -> Unit, onCreate: (String, String, String, Long) -> Unit) {
-    var category by remember { mutableStateOf("effects") }
-    var name by remember { mutableStateOf("") }
-    var desc by remember { mutableStateOf("") }
-    var price by remember { mutableStateOf("1500") }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        val shape = RoundedCornerShape(Radii.Dialog)
-        Column(
-            Modifier
-                .padding(20.dp)
-                .fillMaxWidth()
                 .widthIn(max = 380.dp)
                 .clip(shape)
                 .background(Palette.SurfaceElevated)
                 .border(0.75.dp, Palette.HairlineStrong, shape)
                 .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Nuevo artículo", style = Type.Title)
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                EDITABLE_CATEGORIES.forEach { (k, label) ->
-                    val on = category == k
+            Text(item.label, style = Type.Title)
+            Text("${toolPriceCategoryLabel(item.category)} · ${item.key}", style = Type.Caption)
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                ALLOWED_NC_PRICES.forEach { tier ->
+                    val on = selected == tier
                     Box(
                         Modifier
                             .clip(RoundedCornerShape(Radii.Pill))
-                            .background(if (on) Palette.Accent else Palette.SurfaceCard)
-                            .clickable { category = k }
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
-                    ) { Text(label, style = Type.Tiny.copy(color = if (on) Palette.OnAccent else Palette.TextSecondary)) }
+                            .background(if (on) Palette.Gold else Palette.SurfaceCard)
+                            .border(0.75.dp, if (on) Palette.Gold else Palette.HairlineSubtle, RoundedCornerShape(Radii.Pill))
+                            .clickable {
+                                selected = tier
+                                custom = tier.toString()
+                            }
+                            .padding(horizontal = 11.dp, vertical = 6.dp),
+                    ) {
+                        Text(
+                            "$tier NC",
+                            style = Type.Tiny.copy(
+                                color = if (on) Palette.OnAccent else Palette.Gold,
+                                fontWeight = FontWeight.Bold,
+                            ),
+                        )
+                    }
                 }
             }
-            NexCutTextField(name, { name = it }, "Nombre")
-            NexCutTextField(desc, { desc = it }, "Descripción")
-            NexCutTextField(price, { price = it.filter(Char::isDigit) }, "Precio en NC", keyboardType = KeyboardType.Number)
+            NexCutTextField(
+                custom,
+                {
+                    val clean = it.filter(Char::isDigit)
+                    custom = clean
+                    clean.toIntOrNull()?.let { v -> selected = v }
+                },
+                "Precio en NC",
+                keyboardType = KeyboardType.Number,
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SecondaryButton("Cancelar", Modifier.weight(1f), onClick = onDismiss)
-                PrimaryButton("Crear", Modifier.weight(1f)) {
-                    val p = price.toLongOrNull() ?: return@PrimaryButton
-                    if (name.trim().length >= 2) onCreate(category, name.trim(), desc.trim(), p)
+                PrimaryButton("Guardar", Modifier.weight(1f)) {
+                    val p = custom.toIntOrNull() ?: return@PrimaryButton
+                    onSave(p)
                 }
             }
         }

@@ -10,16 +10,14 @@ import {
   MessageCircle,
 } from 'lucide-react';
 import {
-  OFFICIAL_DOMAIN,
   OFFICIAL_LINK_BY_ID,
   OFFICIAL_ROUTES,
-  getFullShortUrl,
 } from './links';
 
-const OWNER_URL = OFFICIAL_LINK_BY_ID.github?.path ?? '/github';
-const DOWNLOAD_URL = OFFICIAL_LINK_BY_ID.download?.path ?? '/download';
-const SUPPORT_URL = OFFICIAL_LINK_BY_ID.support?.path ?? '/support';
-const REPO_URL = OFFICIAL_LINK_BY_ID.download?.target ?? 'https://github.com/VeyrionOS/NexCut-apk';
+const OWNER_URL = OFFICIAL_LINK_BY_ID.github?.target ?? 'https://github.com/VeyrionOS/';
+const DOWNLOAD_URL = OFFICIAL_LINK_BY_ID.download?.target ?? 'https://github.com/VeyrionOS/NexCut-apk';
+const SUPPORT_URL = OFFICIAL_LINK_BY_ID.support?.target ?? 'https://wa.me/5491162424280';
+const REPO_URL = DOWNLOAD_URL;
 const RELEASES_URL = `${REPO_URL}/releases`;
 const ACTIONS_URL = `${REPO_URL}/actions`;
 const APP_VERSION = 'v31.9.0-VN';
@@ -495,22 +493,18 @@ export function App() {
           <div className="mx-auto max-w-6xl px-5 sm:px-8">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
               <div className="max-w-xl">
-                <p className="font-mono text-xs font-medium tracking-wide text-[#00CAE0]">
-                  {OFFICIAL_DOMAIN}/
-                </p>
-                <h2 className="mt-2 text-2xl font-bold tracking-tight text-white sm:text-3xl">
+                <h2 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
                   Enlaces oficiales de NEXCUT
                 </h2>
                 <p className="mt-2 text-sm leading-relaxed text-[#A1A1AA] sm:text-base">
-                  Rutas cortas con redirección permanente HTTP 301 sobre HTTPS, listas
-                  para abrir desde cualquier navegador o dispositivo.
+                  Accede directamente al perfil de Veyrion en GitHub, al repositorio
+                  oficial del APK y al soporte por WhatsApp.
                 </p>
               </div>
             </div>
 
             <div className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-3">
               {OFFICIAL_ROUTES.map((route) => {
-                const fullUrl = getFullShortUrl(route);
                 const isCopied = copiedLinkId === route.id;
                 const Icon =
                   route.id === 'download'
@@ -529,9 +523,6 @@ export function App() {
                         <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/[0.1] bg-[#18181C] text-[#00CAE0]">
                           <Icon className="h-4 w-4" aria-hidden="true" />
                         </span>
-                        <span className="rounded-md border border-white/[0.08] bg-[#18181C] px-2 py-1 font-mono text-[11px] font-medium text-[#D4D4D8]">
-                          HTTP {route.statusCode}
-                        </span>
                       </div>
 
                       <h3 className="mt-4 text-base font-semibold text-white">
@@ -541,19 +532,16 @@ export function App() {
                         {route.description}
                       </p>
 
-                      <div className="mt-4 space-y-1.5 border-t border-white/[0.08] pt-4 text-xs">
+                      <div className="mt-4 border-t border-white/[0.08] pt-4 text-xs">
                         <p className="font-mono font-medium text-[#00CAE0] break-all">
-                          {fullUrl}
-                        </p>
-                        <p className="font-mono text-[#71717A] break-all">
-                          → {route.target}
+                          {route.target}
                         </p>
                       </div>
                     </div>
 
                     <div className="mt-5 flex items-center gap-2.5">
                       <a
-                        href={route.path}
+                        href={route.target}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#00CAE0] px-3 text-xs font-semibold text-[#09090B] transition-all duration-150 hover:brightness-110 whitespace-nowrap"
@@ -563,9 +551,9 @@ export function App() {
                       </a>
                       <button
                         type="button"
-                        onClick={() => handleCopyShortLink(route.id, fullUrl)}
+                        onClick={() => handleCopyShortLink(route.id, route.target)}
                         className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-white/[0.12] bg-[#18181C] px-3 text-xs font-medium text-white transition-colors duration-150 hover:bg-[#222228] whitespace-nowrap"
-                        aria-label={`Copiar ${fullUrl}`}
+                        aria-label={`Copiar ${route.target}`}
                       >
                         {isCopied ? (
                           <>

@@ -205,26 +205,51 @@ private fun ColumnScope.PackagesContent(vm: EditorViewModel, kind: String, targe
     var adjusting by remember(clip?.id) { mutableStateOf(false) }
 
     fun apply(p: PackageInfo?) {
-        if (onClip && clip != null) {
-            val key = if (kind == "audio") "filters" else "videoEffects"
-            val json = vm.clipJson(clip.id)
-            val chain = json?.optJSONArray(key) ?: JSONArray()
-            val next = JSONArray()
-            for (i in 0 until chain.length()) {
-                val link = chain.getJSONObject(i)
-                if (link.optString("id") !in ids) next.put(link)
+        fun doApply() {
+            if (onClip && clip != null) {
+                val key = if (kind == "audio") "filters" else "videoEffects"
+                val json = vm.clipJson(clip.id)
+                val chain = json?.optJSONArray(key) ?: JSONArray()
+                val next = JSONArray()
+                for (i in 0 until chain.length()) {
+                    val link = chain.getJSONObject(i)
+                    if (link.optString("id") !in ids) next.put(link)
+                }
+                if (p != null) next.put(JSONObject().put("id", p.id).put("params", JSONObject()))
+                vm.patch(clip.id, JSONObject().put(key, next))
+            } else if (layerSelected && clip != null) {
+                if (p == null) {
+                    vm.edit { delete(listOf(clip.id)) }
+                    vm.select(null)
+                } else {
+                    vm.patch(clip.id, JSONObject().put("name", p.name).put("videoEffects", JSONArray().put(JSONObject().put("id", p.id).put("params", JSONObject()))))
+                }
+            } else if (p != null) {
+                vm.addLayer(p.id, p.name)
             }
-            if (p != null) next.put(JSONObject().put("id", p.id).put("params", JSONObject()))
-            vm.patch(clip.id, JSONObject().put(key, next))
-        } else if (layerSelected && clip != null) {
-            if (p == null) {
-                vm.edit { delete(listOf(clip.id)) }
-                vm.select(null)
-            } else {
-                vm.patch(clip.id, JSONObject().put("name", p.name).put("videoEffects", JSONArray().put(JSONObject().put("id", p.id).put("params", JSONObject()))))
-            }
-        } else if (p != null) {
-            vm.addLayer(p.id, p.name)
+        }
+        if (p == null) {
+            doApply()
+            return
+        }
+        val priceKey = when (kind) {
+            "filter" -> "mod:filter"
+            "audio" -> "mod:audio_fx"
+            else -> "mod:effect"
+        }
+        val labelPrefix = when (kind) {
+            "filter" -> "Filtro"
+            "audio" -> "Efecto de voz"
+            else -> "Efecto"
+        }
+        val chargeKey = "proj:${vm.path}:$kind:${clip?.id ?: "layer"}:${p.id}"
+        com.veyrion.nexcut.account.NexCutEconomy.chargeAndRun(
+            priceKey = priceKey,
+            chargeKey = chargeKey,
+            label = "$labelPrefix: ${p.name}",
+            onError = { vm.message = it },
+        ) {
+            doApply()
         }
     }
 
@@ -319,7 +344,16 @@ private fun ColumnScope.PackagesContent(vm: EditorViewModel, kind: String, targe
                 val p = shown[i - none]
                 val picture = rememberPreview(vm, p.id)
                 val onLongClick = if (p.id.startsWith("user.")) ({ removing = p }) else ({ keep(p) })
-                FilterTile(p.name, current == p.id, onClick = { apply(p) }, band = remember(picture) { picture?.let(::bandColour) }, onLongClick = onLongClick) {
+                val chargeKey = "proj:${vm.path}:$kind:${clip?.id ?: "layer"}:${p.id}"
+                FilterTile(
+                    p.name,
+                    current == p.id,
+                    onClick = { apply(p) },
+                    band = remember(picture) { picture?.let(::bandColour) },
+                    onLongClick = onLongClick,
+                    price = com.veyrion.nexcut.account.NexCutEconomy.priceOf("mod:filter"),
+                    paid = com.veyrion.nexcut.account.NexCutEconomy.isCharged(chargeKey),
+                ) {
                     PreviewPicture(picture, p.id)
                     if (p.id in kept) KeptMark()
                 }
@@ -327,11 +361,15 @@ private fun ColumnScope.PackagesContent(vm: EditorViewModel, kind: String, targe
                 val p = shown[i - none]
                 // a chosen effect with settings of its own offers Adjust on its tile
                 val adjustable = kind == "effect" && onClip && current == p.id && adjustable(p).isNotEmpty()
+                val priceKey = if (kind == "audio") "mod:audio_fx" else "mod:effect"
+                val chargeKey = "proj:${vm.path}:$kind:${clip?.id ?: "layer"}:${p.id}"
                 GridTile(
                     p.name,
                     current == p.id,
                     onClick = { if (adjustable) adjusting = true else apply(p) },
                     onLongClick = if (keepable) ({ keep(p) }) else null,
+                    price = com.veyrion.nexcut.account.NexCutEconomy.priceOf(priceKey),
+                    paid = com.veyrion.nexcut.account.NexCutEconomy.isCharged(chargeKey),
                 ) {
                     if (kind == "audio") {
                         Box(Modifier.fillMaxSize().background(tileBrush(p.id)), contentAlignment = Alignment.Center) {
@@ -1019,6 +1057,8 @@ private fun FilterTile(
     onClick: () -> Unit,
     band: Color? = null,
     onLongClick: (() -> Unit)? = null,
+    price: Int? = null,
+    paid: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     Box(
@@ -1037,6 +1077,14 @@ private fun FilterTile(
         contentAlignment = Alignment.Center,
     ) {
         content()
+        if (price != null) {
+            com.veyrion.nexcut.account.CoinPriceBadge(
+                price = price,
+                compact = true,
+                paid = paid,
+                modifier = Modifier.align(Alignment.TopStart).padding(3.dp),
+            )
+        }
         if (label != null) {
             Box(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(22.dp).background(band ?: Color(0xCC3A3A3A)),

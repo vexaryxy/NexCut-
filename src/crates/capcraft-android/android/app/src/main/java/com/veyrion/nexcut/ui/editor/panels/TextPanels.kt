@@ -412,26 +412,47 @@ fun TextPanel(vm: EditorViewModel, clipId: String?, startTab: Int = 3) {
                                         return@forEach
                                     }
                                     val selected = style.optString("fontFamily").trim('"') == f
+                                    val fontChargeKey = "proj:${vm.path}:font:${id ?: "new"}:$f"
+                                    val fontPaid = com.veyrion.nexcut.account.NexCutEconomy.isCharged(fontChargeKey)
                                     Box(
                                         Modifier
                                             .weight(1f)
-                                            .height(46.dp)
+                                            .height(54.dp)
                                             .clip(RoundedCornerShape(6.dp))
                                             .background(Color(0xFF333333))
                                             .then(if (selected) Modifier.border(2.dp, Color.White, RoundedCornerShape(6.dp)) else Modifier)
                                             .combinedClickable(
-                                                onClick = { change(null) { put("fontFamily", f) } },
+                                                onClick = {
+                                                    if (selected || fontPaid) {
+                                                        change(null) { put("fontFamily", f) }
+                                                    } else {
+                                                        com.veyrion.nexcut.account.NexCutEconomy.chargeAndRun(
+                                                            priceKey = "mod:font",
+                                                            chargeKey = fontChargeKey,
+                                                            label = "Fuente: $f",
+                                                            onError = { vm.message = it },
+                                                        ) {
+                                                            change(null) { put("fontFamily", f) }
+                                                        }
+                                                    }
+                                                },
                                                 onLongClick = { kept(Favorites.toggle(context, "font", f)) },
                                             )
-                                            .padding(horizontal = 4.dp),
-                                        contentAlignment = Alignment.Center,
+                                            .padding(horizontal = 4.dp, vertical = 3.dp),
                                     ) {
                                         Text(
                                             f,
-                                            style = Type.Body.copy(color = Palette.Text, fontSize = 14.sp),
+                                            style = Type.Body.copy(color = Palette.Text, fontSize = 13.sp),
                                             fontFamily = typeface,
                                             maxLines = 1,
                                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                            modifier = Modifier.align(Alignment.TopCenter).padding(top = 4.dp),
+                                        )
+                                        com.veyrion.nexcut.account.CoinPriceBadge(
+                                            price = com.veyrion.nexcut.account.NexCutEconomy.priceOf("mod:font"),
+                                            compact = true,
+                                            paid = fontPaid,
+                                            modifier = Modifier.align(Alignment.BottomCenter),
                                         )
                                         if (f in keptSet) {
                                             Glyph(LucideIcons.Bookmark, Color.White, Modifier.align(Alignment.TopEnd).padding(2.dp), size = 10.dp)
@@ -1570,23 +1591,43 @@ private fun ArcWord(word: String) {
 /** A look's tile: "Aa" drawn the way the look would draw the title. */
 @Composable
 private fun LookTile(look: TextLook, selected: Boolean, onClick: () -> Unit) {
+    val chargeKey = "text:look:${look.color}:${look.stroke ?: "none"}:${look.plate ?: "none"}"
+    val paid = com.veyrion.nexcut.account.NexCutEconomy.isCharged(chargeKey)
     Box(
-        Modifier.size(44.dp).clip(RoundedCornerShape(6.dp)).background(Palette.Card)
+        Modifier.size(width = 48.dp, height = 56.dp).clip(RoundedCornerShape(6.dp)).background(Palette.Card)
             .then(if (selected) Modifier.border(2.dp, Color.White, RoundedCornerShape(6.dp)) else Modifier)
-            .clickable(onClick = onClick),
+            .clickable {
+                if (selected || paid) {
+                    onClick()
+                } else {
+                    com.veyrion.nexcut.account.NexCutEconomy.chargeAndRun(
+                        priceKey = "mod:text_style",
+                        chargeKey = chargeKey,
+                        label = "Estilo de texto",
+                    ) {
+                        onClick()
+                    }
+                }
+            },
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.clip(RoundedCornerShape(3.dp)).background(look.plate?.let(::color) ?: Color.Transparent)
+            Modifier.align(Alignment.TopCenter).padding(top = 5.dp).clip(RoundedCornerShape(3.dp)).background(look.plate?.let(::color) ?: Color.Transparent)
                 .padding(horizontal = 4.dp, vertical = 1.dp),
             contentAlignment = Alignment.Center,
         ) {
-            val base = Type.BodyStrong.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            val base = Type.BodyStrong.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold)
             if (look.stroke != null) {
                 Text("Aa", style = base.copy(color = color(look.stroke), drawStyle = Stroke(width = 5f)))
             }
             Text("Aa", style = base.copy(color = color(look.color)))
         }
+        com.veyrion.nexcut.account.CoinPriceBadge(
+            price = com.veyrion.nexcut.account.NexCutEconomy.priceOf("mod:text_style"),
+            compact = true,
+            paid = paid,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 3.dp),
+        )
     }
 }
 
